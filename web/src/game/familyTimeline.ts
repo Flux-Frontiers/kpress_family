@@ -114,6 +114,11 @@ export type ForestTimeline = {
   tree: Float32Array;
   /** Per marriage arc, the year it appears: its marriage, and not before both trees stand. */
   link: Float32Array;
+  /** Per line-tree leaf and per spray: 1 when its person's birth year is estimated. */
+  leafEstimated: Float32Array;
+  sprayEstimated: Float32Array;
+  /** Every person's years, for name plates and the reader. */
+  years: Map<string, PersonYears>;
 };
 
 /**
@@ -130,7 +135,17 @@ export function forestTimeline(forest: Forest, index: FamilyIndex, years: Map<st
   const foundings = treeFoundings(forest, index);
   const tree = Float32Array.from(foundings, (y) => y ?? -OPEN);
   const link = Float32Array.from(forest.links, (l) => Math.max(yearOf(l.married) ?? -OPEN, tree[l.a]!, tree[l.b]!));
-  return { span, leaf: leafWindows(forest, years, foundings), spray: sprayWindows(forest.corpusTree, years), tree, link };
+  const estimated = (id: string | undefined) => (id && years.get(id)?.estimated ? 1 : 0);
+  const leafEstimated = new Float32Array(forest.leaves.count);
+  for (const t of forest.trees) {
+    for (let k = 0; k < t.leafCount; k++) leafEstimated[t.leafStart + k] = estimated(t.people[Math.floor(k / LEAVES_PER_PERSON)]);
+  }
+  const home = forest.corpusTree;
+  const sprayEstimated = Float32Array.from({ length: home.foliage.count }, (_, k) => estimated(home.people[Math.floor(k / SPRAYS_PER_PERSON)]));
+  return {
+    span, leaf: leafWindows(forest, years, foundings), spray: sprayWindows(home, years), tree, link,
+    leafEstimated, sprayEstimated, years,
+  };
 }
 
 /**
@@ -178,4 +193,34 @@ export function linkShown(timeline: ForestTimeline | null, link: number, year: n
  */
 export function standing(forest: Forest, site: TreeSite, year: number | null): boolean {
   return treeShown(forest.timeline, forest.trees.indexOf(site), year);
+}
+
+/**
+ * Whether a person's name plate shows at the store's slider year: the same
+ * window as their leaves, without the thinning.
+ *
+ * :param timeline: The orchard's timeline, or null.
+ * :param id: The person.
+ * :param tree: Their tree's index into forest.trees, or -1 for the home tree.
+ * :param year: The store's slider year.
+ */
+export function personShown(timeline: ForestTimeline | null, id: string, tree: number, year: number | null): boolean {
+  const y = activeYear(timeline, year);
+  if (y === null) return true;
+  return shownAt(personWindow(timeline!.years.get(id), tree >= 0 ? timeline!.tree[tree]! : null), y);
+}
+
+/**
+ * What the reader says of a person at the slider year, or null for nothing.
+ * Only recorded years are stated; an estimated birth says "probably", and a
+ * living person's page reads the same at every year.
+ *
+ * :param y: The person's years.
+ * :param year: The active slider year (`activeYear`), or null.
+ */
+export function yearNote(y: PersonYears | undefined, year: number | null): string | null {
+  if (year === null || !y || y.living) return null;
+  if (y.born !== null && year < y.born) return y.estimated ? `${year}: probably not yet born` : `${year}: not yet born`;
+  if (y.died !== null && year >= y.died) return `${year}: died ${y.died}`;
+  return null;
 }

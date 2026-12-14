@@ -191,17 +191,20 @@ export function CorpusRedwood({ forest, season, wood = true }: { forest: Forest;
     for (let k = 0; k < windows.length; k += 2) windows[k] = -1e7;
     if (forest.timeline) windows.set(forest.timeline.spray);
     g.setAttribute("yearWindow", new InstancedBufferAttribute(windows, 2));
+    const estimated = new Float32Array(Math.max(1, c.foliage.count));
+    if (forest.timeline) estimated.set(forest.timeline.sprayEstimated);
+    g.setAttribute("yearEstimated", new InstancedBufferAttribute(estimated, 1));
     return g;
   }, [c, forest.timeline]);
   const sprayMap = useMemo(sprayTexture, []);
   const sprayMat = useMemo(() => {
     const m = new MeshStandardMaterial({ map: sprayMap, alphaTest: 0.5, side: DoubleSide, roughness: 0.85 });
-    gateByYear(m, "redwood-spray-gate");
+    gateByYear(m, "redwood-spray-gate-v2", true);
     return m;
   }, [sprayMap]);
   const sprayDepth = useMemo(() => {
     const m = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, map: sprayMap, alphaTest: 0.5, side: DoubleSide });
-    gateByYear(m, "redwood-spray-depth-gate");
+    gateByYear(m, "redwood-spray-depth-gate-v2", true);
     return m;
   }, [sprayMap]);
   useEffect(() => () => bark.dispose(), [bark]);

@@ -6,7 +6,7 @@ import { useGame } from "./store";
 import type { Forest } from "./forest";
 import { lineMatchesQuery } from "./forest";
 import { activeYear, TIMELINE_OFF } from "./familyTimeline";
-import { GATE_PRELUDE, GATE_SHOWN, gateByYear, timelineYear } from "./timelineGate";
+import { GATE_FRAGMENT, GATE_FRAGMENT_PRELUDE, gateByYear, gatePrelude, gateUniforms, gateVertex, timelineYear } from "./timelineGate";
 import { SEASONS, type SeasonName } from "./seasons";
 import { leafOutline, SPECIES, type LeafShape, type Species } from "./species";
 
@@ -80,10 +80,14 @@ export function Trees({
       material.onBeforeCompile = (shader) => {
         shader.uniforms.windTime = wind;
         shader.uniforms.windStrength = windStrength;
-        shader.uniforms.timelineYear = timelineYear;
-        shader.vertexShader = "uniform float windTime; uniform float windStrength;\n" + GATE_PRELUDE + shader.vertexShader;
-        // A leaf outside its person's years collapses (timelineGate.ts).
-        shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\n          transformed *= ${GATE_SHOWN};`);
+        gateUniforms(shader.uniforms);
+        shader.vertexShader = "uniform float windTime; uniform float windStrength;\n" + gatePrelude(true) + shader.vertexShader;
+        // A leaf outside its person's years collapses; past their death it turns and thins (timelineGate.ts).
+        shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\n          ${gateVertex(true)}`);
+        if (material === leaf) {
+          shader.fragmentShader = GATE_FRAGMENT_PRELUDE + shader.fragmentShader.replace(
+            "#include <color_fragment>", `#include <color_fragment>\n          ${GATE_FRAGMENT}`);
+        }
         // Three's project_vertex, with the wind added in world space after the
         // instance matrix: in leaf space a flap along the face normal would be
         // scaled down by the blade's thin z.
@@ -108,7 +112,7 @@ export function Trees({
           gl_Position = projectionMatrix * mvPosition;
         `);
       };
-      material.customProgramCacheKey = () => "forest-leaf-wind-v4";
+      material.customProgramCacheKey = () => material === leaf ? "forest-leaf-wind-v5" : "forest-leaf-depth-v5";
     }
     return { leaf, depth };
   }, [wind, windStrength]);
@@ -168,6 +172,9 @@ export function Trees({
     for (let n = 0; n < Math.max(1, c.leafCount); n++) windows.set(ALWAYS, n * 2);
     if (forest.timeline) windows.set(forest.timeline.leaf.subarray(c.leafStart * 2, (c.leafStart + c.leafCount) * 2));
     g.setAttribute("yearWindow", new InstancedBufferAttribute(windows, 2));
+    const estimated = new Float32Array(Math.max(1, c.leafCount));
+    if (forest.timeline) estimated.set(forest.timeline.leafEstimated.subarray(c.leafStart, c.leafStart + c.leafCount));
+    g.setAttribute("yearEstimated", new InstancedBufferAttribute(estimated, 1));
     return g;
   }), [forest, leafGeoms]);
   useEffect(() => () => groveLeafGeoms.forEach((g) => g.dispose()), [groveLeafGeoms]);

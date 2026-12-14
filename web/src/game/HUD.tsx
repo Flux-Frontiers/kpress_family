@@ -4,7 +4,7 @@ import { COARSE_POINTER } from "./Environment";
 import { exhibitApproach, type Exhibit } from "./exhibits";
 import { lineMatchesQuery, groveApproach, searchTrees, treeApproach, type Forest, type Grove, type TreeSite } from "./forest";
 import { albumRank, ALBUM_RANKS } from "./familyForest";
-import { treeShown } from "./familyTimeline";
+import { standing, treeShown } from "./familyTimeline";
 import { TimelineBar, useTimelinePlayback } from "./TimelineBar";
 import { GenreGlyph } from "./GenreGlyph";
 import { SPECIES, speciesFor } from "./species";
@@ -308,7 +308,7 @@ export function HUD({ forest }: { forest: Forest }) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && results[0]) jumpToTree(results[0]);
+                if (e.key === "Enter" && results[0]) jumpToTree(results[0], forest);
                 if (e.key === "Escape") e.currentTarget.blur();
               }}
               placeholder="Search names, places, years: boston 1917"
@@ -331,7 +331,7 @@ export function HUD({ forest }: { forest: Forest }) {
             <ul className="max-h-[40vh] overflow-auto rounded-md border border-border bg-surface/95 sm:max-h-72">
               {results.slice(0, 30).map((t) => (
                 <li key={t.line.slug}>
-                  <button type="button" onClick={() => jumpToTree(t)}
+                  <button type="button" onClick={() => jumpToTree(t, forest)}
                     className="flex min-h-11 w-full items-center gap-3 px-3 py-1.5 text-left hover:bg-bg">
                     <span className="size-2.5 shrink-0 rounded-full" style={{ background: t.color }} />
                     <span className="min-w-0 flex-1">
@@ -466,7 +466,7 @@ export function HUD({ forest }: { forest: Forest }) {
                   <BookOpen className="size-4" strokeWidth={1.75} /> Open the records
                 </button>
                 {godEye ? (
-                  <button type="button" onClick={() => flyToTree(nearby)}
+                  <button type="button" onClick={() => flyToTree(nearby, forest)}
                     className="min-h-11 rounded-md border border-primary/60 px-4 text-sm text-fg">
                     Fly there
                   </button>
@@ -502,7 +502,7 @@ export function HUD({ forest }: { forest: Forest }) {
 
       {browsing ? <BrowsePanel forest={forest} /> : null}
       {plaque ? <PlaquePanel plaque={plaque} /> : null}
-      {reading ? <FamilyReader key={reading.line.slug} line={reading.line} home={forest.corpusTree.focal} /> : null}
+      {reading ? <FamilyReader key={reading.line.slug} line={reading.line} home={forest.corpusTree.focal} timeline={forest.timeline} /> : null}
     </div>
   );
 }
@@ -531,7 +531,14 @@ function jumpToGrove(g: Grove) {
   useGame.getState().requestJump({ x: wp.x, z: wp.z, yaw: wp.yaw }, `${g.label} grove`);
 }
 
-function jumpToTree(t: TreeSite) {
+/** Going to a tree the year slider has not reached turns the slider off, so the tree is there. */
+function showTree(t: TreeSite, forest: Forest) {
+  const s = useGame.getState();
+  if (!standing(forest, t, s.timelineYear)) s.setTimeline(null);
+}
+
+function jumpToTree(t: TreeSite, forest: Forest) {
+  showTree(t, forest);
   const s = useGame.getState();
   s.selectGrove(null);
   s.pickSearch(t.line.slug);
@@ -541,7 +548,8 @@ function jumpToTree(t: TreeSite) {
 }
 
 /** From god's eye: put the cart at the tree and dive the camera down to it. */
-function flyToTree(t: TreeSite) {
+function flyToTree(t: TreeSite, forest: Forest) {
+  showTree(t, forest);
   const s = useGame.getState();
   s.selectGrove(null);
   s.pinTree(t.line.slug);
@@ -624,7 +632,7 @@ function Minimap({ forest, x, z, yaw, pins, picked }: {
         const c = to(t.x, t.z);
         const on = t.line.slug === picked;
         return (
-          <button key={t.line.slug} type="button" onClick={() => jumpToTree(t)}
+          <button key={t.line.slug} type="button" onClick={() => jumpToTree(t, forest)}
             className="absolute rounded-full border border-bg bg-primary"
             style={{ left: c.left, top: c.top, width: on ? 10 : 6, height: on ? 10 : 6, transform: "translate(-50%, -50%)", zIndex: on ? 2 : 1 }}
             title={`Jump to ${t.line.title}`} aria-label={`Jump to ${t.line.title}`} />
@@ -846,7 +854,7 @@ function BooksTab({ forest }: { forest: Forest }) {
         onChange={(e) => setFilter(e.target.value)}
         onKeyDown={(e) => {
           const first = sections[0]?.trees[0];
-          if (e.key === "Enter" && first) jumpToTree(first);
+          if (e.key === "Enter" && first) jumpToTree(first, forest);
         }}
         placeholder="Filter by title, author, genre"
         className="min-h-7 w-full bg-transparent text-sm text-fg outline-none placeholder:text-faint"
@@ -869,7 +877,7 @@ function BooksTab({ forest }: { forest: Forest }) {
           <ul>
             {trees.map((t) => (
               <li key={t.line.slug}>
-                <button type="button" onClick={() => jumpToTree(t)}
+                <button type="button" onClick={() => jumpToTree(t, forest)}
                   className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-1.5 text-left hover:bg-bg">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm leading-snug">{t.line.title}</span>

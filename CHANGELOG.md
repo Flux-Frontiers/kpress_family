@@ -15,6 +15,19 @@ and the project uses [Semantic Versioning](https://semver.org/).
   app icon and the seal are unchanged. `scripts/build_logo.py` draws the
   mark, a 64 px icon and a banner as SVG under `assets/` and writes the
   PNGs.
+- **The year slider.** The orchard as it stood in any year from the
+  family's first to today, with play and pause. A person's leaves appear at
+  their birth and turn autumn and thin out after their death; a line's tree
+  stands from its founding and a marriage arc from its marriage. A missing
+  birth year is estimated from the dated people around the person, and
+  estimated people are drawn half-transparent. Living people never get a
+  year and appear only at **Today**. The record reader notes "not yet born"
+  or "died" from recorded years only. `?year=1750` opens at a year.
+
+### Fixed
+
+- **A death recorded before the birth is ignored.** A slip such as 0074
+  for 1674 no longer stretches a family's span back to AD 74.
 
 ## [0.2.0] - 2026-11-08
 
