@@ -51,6 +51,8 @@ export type TreeSite = {
   woodCount: number;
   leafStart: number;
   leafCount: number;
+  /** Person ids in leaf order: leaf k of this tree is people[floor(k / LEAVES_PER_PERSON)]. */
+  people: string[];
 };
 
 export type RoadSeg = {
@@ -398,7 +400,8 @@ function buildForest(family: FamilyCatalog, focal: string, ancestors: boolean): 
   // hub-and-spoke wheel around the home tree (wheelLayout), seated in date
   // order so the tour loop meets them oldest first.
   const bookInner = 6.5;
-  const grownBy = genres.map((g) => byGenre.get(g)!.map((line) => lineGrown(lineTree(index, line.id), line.id)));
+  const lineTreesBy = genres.map((g) => byGenre.get(g)!.map((line) => lineTree(index, line.id)));
+  const grownBy = lineTreesBy.map((lines, gi) => lines.map((t, bi) => lineGrown(t, byGenre.get(genres[gi]!)![bi]!.id)));
   const layouts = grownBy.map((g) => shyLayout(g, bookInner));
   const groveRadius = (extent: number) => Math.max(GROVE_MIN_R, extent + GROVE_MARGIN);
 
@@ -477,6 +480,7 @@ function buildForest(family: FamilyCatalog, focal: string, ancestors: boolean): 
         woodCount,
         leafStart,
         leafCount,
+        people: lineTreesBy[gi]![bi]!.people.map((p) => p.id),
       });
     });
     chunks.push({
