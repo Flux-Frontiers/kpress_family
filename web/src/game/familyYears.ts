@@ -19,7 +19,8 @@ export const LIFESPAN = 70;
 
 /**
  * A person's years. `born` may be estimated, and `estimated` says so; `died`
- * is only ever the recorded year. A living person has neither.
+ * is only ever the recorded year, dropped when it comes before the birth (a
+ * slip such as 0074 for 1674). A living person has neither.
  */
 export type PersonYears = { born: number | null; died: number | null; estimated: boolean; living: boolean };
 
@@ -87,7 +88,9 @@ export function yearsFor(index: FamilyIndex): Map<string, PersonYears> {
       continue;
     }
     const born = known.get(p.id) ?? null;
-    out.set(p.id, { born, died: yearOf(p.died), estimated: born !== null && !recorded.has(p.id), living: false });
+    const recordedDeath = yearOf(p.died);
+    const died = recordedDeath !== null && born !== null && recordedDeath < born ? null : recordedDeath;
+    out.set(p.id, { born, died, estimated: born !== null && !recorded.has(p.id), living: false });
   }
   return out;
 }

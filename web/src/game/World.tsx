@@ -9,6 +9,7 @@ import { FOG_SCALE } from "./preferences";
 /** Fog multiplier in the god's-eye view. */
 const GOD_EYE_FOG = 0.1;
 import type { Exhibit } from "./exhibits";
+import { standing } from "./familyTimeline";
 import { lineMatchesQuery, groveApproach, groveByGenre, type Forest } from "./forest";
 import { annulus, disc, fillets, ribbon, RING_W, SPOKE_W, SPUR_W, type FlatMesh } from "./roads";
 import { CorpusRedwood } from "./CorpusRedwood";
@@ -302,7 +303,7 @@ function LanternTrail({
       let bestD = Infinity;
       let found = false;
       for (const t of forest.trees) {
-        if (!lineMatchesQuery(t.line, target.q)) continue;
+        if (!lineMatchesQuery(t.line, target.q) || !standing(forest, t, useGame.getState().timelineYear)) continue;
         const d = Math.hypot(t.x - sim.x, t.z - sim.z);
         if (d < bestD) {
           bestD = d;

@@ -146,6 +146,14 @@ export type GameStore = {
   readingSlug: string | null;
   /** Hide the HUD's buttons, cards and search, leaving the map and the driving controls. */
   cleanView: boolean;
+  /**
+   * The year slider (familyTimeline.ts): the year the orchard is shown at, or
+   * null when it is off and everyone shows. Separate from the sky's clock (timeMode).
+   */
+  timelineYear: number | null;
+  /** The slider is stepping forward through the years on its own. */
+  timelinePlaying: boolean;
+  setTimeline: (year: number | null, playing?: boolean) => void;
   /** `?shot=`: a fixed camera on one tree, with no game on screen (portrait.ts). */
   portrait: Portrait | null;
   setPortrait: (portrait: Portrait | null) => void;
@@ -304,6 +312,9 @@ export const useGame = create<GameStore>((set, get) => ({
   plaque: null,
   readingSlug: null,
   cleanView: false,
+  timelineYear: null,
+  timelinePlaying: false,
+  setTimeline: (timelineYear, timelinePlaying = false) => set({ timelineYear, timelinePlaying }),
   portrait: null,
   setPortrait: (portrait) => set({ portrait }),
   setTimeMode: (timeMode) => set({ timeMode, ...readSky(timeMode, get().place) }),
@@ -319,7 +330,7 @@ export const useGame = create<GameStore>((set, get) => ({
       playing: false, paused: false, travelMode: "free", tourStop: null, tourNote: null,
       libraryOpen: false, atlasOpen: false, catalogOpen: false, helpOpen: false, plaque: null, readingSlug: null,
       jump: null, flight: null, query: "", searchPick: null, pinnedSlug: null, cardSlug: null, nearbySlug: null,
-      selectedGrove: null, toast: null, cleanView: false,
+      selectedGrove: null, toast: null, cleanView: false, timelineYear: null, timelinePlaying: false,
     });
   },
   pause: (v) => {

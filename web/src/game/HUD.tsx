@@ -1,9 +1,11 @@
-import { Bell, BellOff, BookOpen, Camera, Check, Clock, Compass, Ellipsis, Eye, EyeOff, House, Info, Library, LogOut, MapPin, Moon, Settings2, Search, Sun, Sunrise, Sunset, X } from "lucide-react";
+import { Bell, BellOff, BookOpen, Camera, Check, Clock, Compass, Ellipsis, Eye, EyeOff, History, House, Info, Library, LogOut, MapPin, Moon, Settings2, Search, Sun, Sunrise, Sunset, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { COARSE_POINTER } from "./Environment";
 import { exhibitApproach, type Exhibit } from "./exhibits";
 import { lineMatchesQuery, groveApproach, searchTrees, treeApproach, type Forest, type Grove, type TreeSite } from "./forest";
 import { albumRank, ALBUM_RANKS } from "./familyForest";
+import { treeShown } from "./familyTimeline";
+import { TimelineBar, useTimelinePlayback } from "./TimelineBar";
 import { GenreGlyph } from "./GenreGlyph";
 import { SPECIES, speciesFor } from "./species";
 import { saveScreenshot } from "./screenshot";
@@ -33,6 +35,13 @@ export function HUD({ forest }: { forest: Forest }) {
   const toggleTimeOfDay = useGame((s) => s.toggleTimeOfDay);
   const query = useGame((s) => s.query);
   const setQuery = useGame((s) => s.setQuery);
+  // The year slider (TimelineBar.tsx): open while its year is set.
+  const timelineYear = useGame((s) => s.timelineYear);
+  const toggleTimeline = () => {
+    const span = forest.timeline?.span;
+    useGame.getState().setTimeline(timelineYear === null && span ? span[0] : null, timelineYear === null && !!span);
+  };
+  useTimelinePlayback(forest);
   const searchPick = useGame((s) => s.searchPick);
   const cardSlug = useGame((s) => s.cardSlug);
   const pinnedSlug = useGame((s) => s.pinnedSlug);
@@ -99,8 +108,9 @@ export function HUD({ forest }: { forest: Forest }) {
   // Sorted from where the cart was when the query changed; re-sorting every pose tick would reshuffle the list under the pointer.
   const results = useMemo(() => {
     const { x, z } = useGame.getState();
-    return searchTrees(forest, query, x, z);
-  }, [forest, query]);
+    // Only trees the year slider has reached answer.
+    return searchTrees(forest, query, x, z).filter((t) => treeShown(forest.timeline, forest.trees.indexOf(t), timelineYear));
+  }, [forest, query, timelineYear]);
   const matches = results.length;
   const picked = searchPick ? results.find((t) => t.line.slug === searchPick) : undefined;
 
@@ -188,6 +198,20 @@ export function HUD({ forest }: { forest: Forest }) {
                 <span className="hidden sm:inline">Browse</span>
                 {library.length ? <span className="tabular-nums">{library.length}</span> : null}
               </button>
+              {forest.timeline ? (
+                <button
+                  type="button"
+                  onClick={toggleTimeline}
+                  className={
+                    "hidden size-11 place-items-center rounded-md border sm:grid " +
+                    (timelineYear !== null ? "border-primary bg-primary text-primary-fg" : "border-border bg-surface")
+                  }
+                  aria-label={timelineYear === null ? "Year slider: watch the family grow" : "Close the year slider"}
+                  title="Year slider"
+                >
+                  <History className="size-4" strokeWidth={1.75} />
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={() => pause(true)}
@@ -230,6 +254,11 @@ export function HUD({ forest }: { forest: Forest }) {
                   <MenuItem icon={<TimeIcon mode={timeMode} />} label={`Time of day · ${timeMode === "live" ? "live" : TIME_NAME[timeMode].toLowerCase()}`} onClick={toggleTimeOfDay} />
                   <MenuItem icon={silent ? <BellOff className="size-4" strokeWidth={1.75} /> : <Bell className="size-4" strokeWidth={1.75} />}
                     label={silent ? "Silent · no pop-up cards" : "Pop-up cards on"} onClick={() => setPreferences({ silent: !silent })} />
+                  {forest.timeline ? (
+                    <MenuItem icon={<History className="size-4" strokeWidth={1.75} />}
+                      label={timelineYear === null ? "Year slider · watch the family grow" : "Year slider · off"}
+                      onClick={() => { setMenuOpen(false); toggleTimeline(); }} />
+                  ) : null}
                   <MenuItem icon={<Camera className="size-4" strokeWidth={1.75} />} label="Screenshot"
                     onClick={() => { setMenuOpen(false); saveScreenshot(COARSE_POINTER); }} />
                   <MenuItem icon={<EyeOff className="size-4" strokeWidth={1.75} />} label="Clean view"
@@ -271,7 +300,9 @@ export function HUD({ forest }: { forest: Forest }) {
       {clean ? null : (<>
         {/* Bottom-centre above the key hints, results opening upward; touch layouts move it (styles.css). */}
         <div className="search-dock pointer-events-auto z-20 mx-auto flex w-[min(100%-1.5rem,28rem)] flex-col gap-1 sm:absolute sm:bottom-9 sm:left-1/2 sm:mx-0 sm:w-[22rem] sm:-translate-x-1/2 sm:flex-col-reverse">
-          <label className="flex items-center gap-2 rounded-md border border-border bg-surface/90 px-3 py-2">
+          {/* The year slider takes the search's place while it is open. */}
+          {timelineYear !== null ? <TimelineBar forest={forest} /> : null}
+          <label className={"flex items-center gap-2 rounded-md border border-border bg-surface/90 px-3 py-2" + (timelineYear !== null ? " hidden" : "")}>
             <Search className="size-4 shrink-0 text-muted" strokeWidth={1.75} />
             <input
               value={query}
@@ -290,13 +321,13 @@ export function HUD({ forest }: { forest: Forest }) {
               </button>
             ) : null}
           </label>
-          {query.trim() ? (
+          {query.trim() && timelineYear === null ? (
             <p className="px-1 text-xs text-muted sm:rounded-sm sm:bg-surface/80 sm:py-0.5">
               {matches} tree{matches === 1 ? "" : "s"} answering
               {picked ? ` · lantern points to ${picked.line.title}` : selected ? "" : " · lantern points to the nearest"}
             </p>
           ) : null}
-          {query.trim() && matches && !picked ? (
+          {query.trim() && timelineYear === null && matches && !picked ? (
             <ul className="max-h-[40vh] overflow-auto rounded-md border border-border bg-surface/95 sm:max-h-72">
               {results.slice(0, 30).map((t) => (
                 <li key={t.line.slug}>

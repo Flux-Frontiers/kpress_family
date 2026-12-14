@@ -1,7 +1,9 @@
 import { EXHIBITS, placeExhibits, type Exhibit } from "./exhibits";
 import { indexCatalog, UNKNOWN_LINE, type FamilyCatalog, type FamilyLine } from "./familyCatalog";
 import { foundingYear, homeTree, lineCard, lineGrown, speciesForSurname, type HomeTree, type LineCard } from "./familyForest";
+import { forestTimeline, type ForestTimeline } from "./familyTimeline";
 import { hourglassTree, lineTree, pedigreeTree } from "./familyTree";
+import { yearsFor } from "./familyYears";
 import { GROW_VERSION, cellKey3, emitBark, emitLeaves, type BarkBuffers, type GrownTree } from "./growTree";
 import { sunflower, wheelLayout } from "./math";
 import type { Junction } from "./roads";
@@ -189,6 +191,8 @@ export type Forest = {
   obstacles: { x: number; z: number; r: number }[];
   grid: Map<string, number[]>;
   cell: number;
+  /** The year slider's data (familyTimeline.ts), or null when nobody has a year. */
+  timeline: ForestTimeline | null;
 };
 
 let cached: Forest | null = null;
@@ -208,6 +212,8 @@ export function getForest(family: FamilyCatalog, focal: string, ancestors = fals
   const key = `${GROW_VERSION}:${family.meta.generated}:${family.meta.counts.people}:${focal}:${ancestors}`;
   if (cached && cachedVersion === key) return cached;
   cached = buildForest(family, focal, ancestors);
+  const index = indexCatalog(family);
+  cached.timeline = forestTimeline(cached, index, yearsFor(index), new Date().getFullYear());
   cachedVersion = key;
   return cached;
 }
@@ -674,6 +680,7 @@ function buildForest(family: FamilyCatalog, focal: string, ancestors: boolean): 
     obstacles: [{ x: 0, z: 0, r: corpusTree.baseRadius }, ...exhibits.map((e) => ({ x: e.x, z: e.z, r: e.obstacle }))],
     grid,
     cell,
+    timeline: null,
   };
 }
 

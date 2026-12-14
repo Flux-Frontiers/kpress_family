@@ -12,6 +12,7 @@ const { LEAVES_PER_PERSON, SPRAYS_PER_PERSON } = require(`${build}/familyForest.
 const { yearsFor, yearSpan, LIFESPAN } = require(`${build}/familyYears.js`);
 const {
   personWindow, shownAt, treeFoundings, leafWindows, sprayWindows, yearFromSearch, TIMELINE_OFF,
+  forestTimeline, activeYear, treeShown, linkShown, standing,
 } = require(`${build}/familyTimeline.js`);
 
 const [family, focal] = orchardArgs();
@@ -87,4 +88,47 @@ test("?year= opens on a year inside the span, and nothing else", () => {
   assert.equal(yearFromSearch("?year=17x0", span), null);
   assert.equal(yearFromSearch("", span), null);
   assert.equal(yearFromSearch("?year=1750", null), null);
+});
+
+test("the forest carries its timeline, and at the slider's end the orchard is as today", () => {
+  const tl = forest.timeline;
+  assert.ok(tl, "Kennedy has years");
+  assert.equal(tl.span[0], first);
+  assert.equal(tl.span[1], new Date().getFullYear());
+  assert.equal(tl.leaf.length, forest.leaves.count * 2);
+  assert.equal(tl.spray.length, forest.corpusTree.foliage.count * 2);
+  assert.equal(activeYear(tl, null), null);
+  assert.equal(activeYear(tl, tl.span[1]), null);
+  assert.equal(activeYear(tl, tl.span[1] + 5), null);
+  assert.equal(activeYear(tl, tl.span[0]), tl.span[0]);
+  assert.equal(activeYear(null, 1900), null);
+  for (let i = 0; i < forest.trees.length; i++) {
+    assert.ok(treeShown(tl, i, null) && treeShown(tl, i, tl.span[1]), `tree ${i}`);
+    assert.equal(standing(forest, forest.trees[i], tl.span[1]), true);
+  }
+  for (let i = 0; i < forest.links.length; i++) assert.ok(linkShown(tl, i, tl.span[1]), `link ${i}`);
+});
+
+test("a tree stands from its founding, and a marriage arc not before both its trees", () => {
+  const tl = forest.timeline;
+  let hidden = 0;
+  forest.trees.forEach((t, i) => {
+    if (tl.tree[i] <= tl.span[0]) return;
+    hidden++;
+    assert.equal(treeShown(tl, i, tl.tree[i] - 1), false, t.line.slug);
+    assert.equal(standing(forest, t, tl.tree[i] - 1), false, t.line.slug);
+    assert.equal(treeShown(tl, i, tl.tree[i]), true, t.line.slug);
+  });
+  assert.ok(hidden > 0, "some Kennedy line is founded after the slider's first year");
+  forest.links.forEach((l, i) => {
+    assert.ok(tl.link[i] >= tl.tree[l.a] && tl.link[i] >= tl.tree[l.b], `link ${i}`);
+    if (tl.link[i] > tl.span[0]) assert.equal(linkShown(tl, i, tl.link[i] - 1), false, `link ${i}`);
+  });
+});
+
+test("a family with no years has no timeline", () => {
+  const people = [{ id: "a", name: "a", surname: null, sex: null, born: null, died: null, birth_place: null, line: "unknown", living: false }];
+  const catalog = { meta: {}, lines: [], people, families: [], links: [], places: [] };
+  const idx = indexCatalog(catalog);
+  assert.equal(forestTimeline(forest, idx, yearsFor(idx), 2026), null);
 });
