@@ -66,6 +66,7 @@ test("each rule estimates in order, and pass two uses pass one's estimates", () 
     person("grand"), person("mid"), // pass two: mid from its marriage, grand from mid
     person("alone"),
     person("dead", "1800", { died: "1850" }),
+    person("slip", "1608", { died: "0074" }), // a death before the birth is dropped
     person("deathOnly", null, { died: "1700" }), // last resort: death minus LIFESPAN
     person("sibOverDeath", null, { died: "1990" }), person("sibOverDeathDated", "1940"), // rule 4 wins
   ];
@@ -91,6 +92,7 @@ test("each rule estimates in order, and pass two uses pass one's estimates", () 
   assert.deepEqual(years.get("alone"), { born: null, died: null, estimated: false, living: false });
   assert.deepEqual(years.get("wed"), { born: 1865, died: null, estimated: true, living: false });
   assert.deepEqual(years.get("dead"), { born: 1800, died: 1850, estimated: false, living: false });
+  assert.deepEqual(years.get("slip"), { born: 1608, died: null, estimated: false, living: false });
 });
 
 test("a person shows from birth to death, or for LIFESPAN years", () => {

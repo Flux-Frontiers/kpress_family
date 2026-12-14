@@ -6,9 +6,9 @@
 // end, everyone shows, as the orchard draws today.
 
 import type { FamilyIndex } from "./familyCatalog";
-import { foundingYear, LEAVES_PER_PERSON, SPRAYS_PER_PERSON, type HomeTree } from "./familyForest";
-import type { Forest } from "./forest";
-import { LIFESPAN, type PersonYears } from "./familyYears";
+import { foundingYear, LEAVES_PER_PERSON, SPRAYS_PER_PERSON, yearOf, type HomeTree } from "./familyForest";
+import type { Forest, TreeSite } from "./forest";
+import { LIFESPAN, yearSpan, type PersonYears } from "./familyYears";
 
 /** The shader's year while the slider is off or at its end: later than any window. */
 export const TIMELINE_OFF = 1e6;
@@ -100,4 +100,82 @@ export function yearFromSearch(search: string, span: [number, number] | null): n
   if (!span || !raw || !/^-?\d+$/.test(raw)) return null;
   const year = Number(raw);
   return year >= span[0] && year < span[1] ? year : null;
+}
+
+/** Everything the renderer needs to show the orchard at a slider year. */
+export type ForestTimeline = {
+  /** The slider's [first, last]; the last is today. */
+  span: [number, number];
+  /** Per line-tree leaf, [from, to] pairs in forest.leaves order. */
+  leaf: Float32Array;
+  /** Per home-tree spray, [from, to] pairs in foliage order. */
+  spray: Float32Array;
+  /** Per line tree, the year it stands from: its founding, or earlier than any year. */
+  tree: Float32Array;
+  /** Per marriage arc, the year it appears: its marriage, and not before both trees stand. */
+  link: Float32Array;
+};
+
+/**
+ * The orchard's timeline, or null when nobody in the family has a year (no slider).
+ *
+ * :param forest: The orchard.
+ * :param index: Its family.
+ * :param years: From `yearsFor`.
+ * :param now: The current year, the slider's end when anyone is living.
+ */
+export function forestTimeline(forest: Forest, index: FamilyIndex, years: Map<string, PersonYears>, now: number): ForestTimeline | null {
+  const span = yearSpan(years, now);
+  if (!span) return null;
+  const foundings = treeFoundings(forest, index);
+  const tree = Float32Array.from(foundings, (y) => y ?? -OPEN);
+  const link = Float32Array.from(forest.links, (l) => Math.max(yearOf(l.married) ?? -OPEN, tree[l.a]!, tree[l.b]!));
+  return { span, leaf: leafWindows(forest, years, foundings), spray: sprayWindows(forest.corpusTree, years), tree, link };
+}
+
+/**
+ * The year the orchard is drawn at: null when the slider is off, the forest
+ * has no timeline, or the slider is at its end, where the orchard is as today.
+ *
+ * :param timeline: The orchard's timeline, or null.
+ * :param year: The store's slider year.
+ */
+export function activeYear(timeline: ForestTimeline | null, year: number | null): number | null {
+  return year === null || !timeline || year >= timeline.span[1] ? null : year;
+}
+
+/**
+ * Whether a line tree stands at a slider year.
+ *
+ * :param timeline: The orchard's timeline, or null.
+ * :param tree: Index into forest.trees.
+ * :param year: The store's slider year.
+ */
+export function treeShown(timeline: ForestTimeline | null, tree: number, year: number | null): boolean {
+  const y = activeYear(timeline, year);
+  return y === null || y >= timeline!.tree[tree]!;
+}
+
+/**
+ * Whether a marriage arc shows at a slider year.
+ *
+ * :param timeline: The orchard's timeline, or null.
+ * :param link: Index into forest.links.
+ * :param year: The store's slider year.
+ */
+export function linkShown(timeline: ForestTimeline | null, link: number, year: number | null): boolean {
+  const y = activeYear(timeline, year);
+  return y === null || y >= timeline!.link[link]!;
+}
+
+/**
+ * Whether a tree site stands at the store's slider year: collisions, taps,
+ * search, cards and name plates skip one that does not.
+ *
+ * :param forest: The orchard.
+ * :param site: One of forest.trees.
+ * :param year: The store's slider year.
+ */
+export function standing(forest: Forest, site: TreeSite, year: number | null): boolean {
+  return treeShown(forest.timeline, forest.trees.indexOf(site), year);
 }

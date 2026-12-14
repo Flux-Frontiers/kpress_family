@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { BackSide, CatmullRomCurve3, Color, DoubleSide, MeshStandardMaterial, TubeGeometry, Vector3 } from "three";
+import { linkShown } from "./familyTimeline";
 import type { Forest } from "./forest";
 import { useGame } from "./store";
 
@@ -48,6 +49,8 @@ export function GlassPit({ forest }: { forest: Forest }) {
  */
 export function MarriageArcs({ forest }: { forest: Forest }) {
   const overhead = useGame((s) => s.preferences.camera === "god" && !s.flight);
+  // An arc appears in its marriage's year on the year slider (familyTimeline.ts).
+  const year = useGame((s) => s.timelineYear);
   const geometries = useMemo(() => forest.links.map((link, k) => {
     const a = forest.trees[link.a]!, b = forest.trees[link.b]!;
     const span = Math.hypot(b.x - a.x, b.z - a.z);
@@ -71,7 +74,10 @@ export function MarriageArcs({ forest }: { forest: Forest }) {
   useEffect(() => () => material.dispose(), [material]);
   return (
     <group visible={overhead}>
-      {geometries.map((g, i) => <mesh key={i} geometry={g} material={material} />)}
+      {geometries.map((g, i) => (
+        <mesh key={i} geometry={g} material={material}
+          visible={linkShown(forest.timeline, i, year)} />
+      ))}
     </group>
   );
 }

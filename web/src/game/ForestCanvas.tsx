@@ -4,6 +4,7 @@ import { ACESFilmicToneMapping, PerspectiveCamera, Raycaster, Vector2, type Ray 
 import { indexCatalog, type FamilyCatalog } from "./familyCatalog";
 import { openPerson } from "./FamilyReader";
 import { COARSE_POINTER, EXPOSURE, PHONE } from "./Environment";
+import { standing } from "./familyTimeline";
 import { pickTree, type Forest, type TreeSite } from "./forest";
 import { forestGodLimits, godPose, zoomGodView } from "./godEye";
 import { GroveLabels } from "./GroveLabels";
@@ -124,7 +125,9 @@ function TreePicker({ forest, picker }: { forest: Forest; picker: RefObject<((e:
       // No farther than the fog lets you see (Trees.tsx hides groves past the same cutoff).
       const density = scene.fog && "density" in scene.fog ? (scene.fog.density as number) : 0;
       const maxDist = density > 0 ? 2.6 / density : 200;
-      return pickTree(forest, raycaster.ray.origin, raycaster.ray.direction, maxDist);
+      const tree = pickTree(forest, raycaster.ray.origin, raycaster.ray.direction, maxDist);
+      // A tree the year slider has not reached cannot be tapped.
+      return tree && standing(forest, tree, useGame.getState().timelineYear) ? tree : null;
     };
     return () => { picker.current = null; };
   }, [forest, picker, camera, gl, scene]);
