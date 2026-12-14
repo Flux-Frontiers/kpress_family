@@ -13,7 +13,8 @@ export const MARRY_AGE = 25;
 export const PARENT_AGE = 27;
 /** Years from a marriage to its first child. */
 export const FIRST_CHILD = 2;
-/** Years a person with a birth year and no death year is present. */
+/** Years a person with a birth year and no death year is present; also a
+ * birth year's last resort, the recorded death year minus this. */
 export const LIFESPAN = 70;
 
 /**
@@ -29,7 +30,8 @@ const earliest = (years: (number | null)[]) => {
 
 /**
  * Estimate one birth year from the years already known, by the first rule
- * that gives one: own marriage, eldest child, parents' marriage, a sibling.
+ * that gives one: own marriage, eldest child, parents' marriage, a sibling,
+ * and last their own recorded death minus LIFESPAN.
  *
  * :param index: The family.
  * :param id: A person who is not living and has no birth year.
@@ -45,7 +47,10 @@ function estimate(index: FamilyIndex, id: string, born: Map<string, number>): nu
   const birth = index.birthFamilies.get(id) ?? [];
   const parents = earliest(birth.map((f) => yearOf(index.family.get(f)!.married)));
   if (parents !== null) return parents + FIRST_CHILD;
-  return earliest(birth.flatMap((f) => index.family.get(f)!.children.filter((c) => c !== id).map((c) => born.get(c) ?? null)));
+  const sibling = earliest(birth.flatMap((f) => index.family.get(f)!.children.filter((c) => c !== id).map((c) => born.get(c) ?? null)));
+  if (sibling !== null) return sibling;
+  const died = yearOf(index.person.get(id)!.died);
+  return died === null ? null : died - LIFESPAN;
 }
 
 /**
