@@ -65,7 +65,7 @@ family across the groves without driving.
 
 ## Links into the orchard
 
-Three parameters in the orchard's address choose what it opens on. They can
+Four parameters in the orchard's address choose what it opens on. They can
 be combined.
 
 | Parameter | Opens |
@@ -73,6 +73,7 @@ be combined.
 | `?family=<slug>` | That family. Otherwise the one you picked last on this device, or the first in the list. |
 | `?focal=<id>` | That person's hourglass as the home tree. The id is the person's GEDCOM id, such as `I104`. |
 | `?tree=<line id>` | Beside that line's tree, with its card open and the lantern trail pointing at it, instead of at home. |
+| `?year=<year>` | The year slider at that year, such as `?year=1750`. A year outside the family's span is ignored. |
 
 A family's slug is the name of its folder: `kennedy`, `tudors` or
 `washington` on the public site. A line id is the line's surname and its

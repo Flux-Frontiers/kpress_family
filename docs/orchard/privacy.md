@@ -42,6 +42,10 @@ still run through them, and nothing else:
 - In schematic mode their bead is gray, and they get no name plate.
 - The search field does not match them.
 - The orchard never picks a living person as the home tree on its own.
+- The year slider never gives a living person a year, not even an
+  estimated one. Their relatives' years would place them within a
+  generation, which is what the redaction hides. Their leaves and name
+  plate appear only when the slider reaches **Today**.
 
 The redaction happens before the orchard sees the data. `genkg export-web`
 refuses a store built without the filter, and after writing an export it

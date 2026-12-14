@@ -12,7 +12,7 @@ const { LEAVES_PER_PERSON, SPRAYS_PER_PERSON } = require(`${build}/familyForest.
 const { yearsFor, yearSpan, LIFESPAN } = require(`${build}/familyYears.js`);
 const {
   personWindow, shownAt, treeFoundings, leafWindows, sprayWindows, yearFromSearch, TIMELINE_OFF,
-  forestTimeline, activeYear, treeShown, linkShown, standing,
+  forestTimeline, activeYear, treeShown, linkShown, standing, personShown, yearNote,
 } = require(`${build}/familyTimeline.js`);
 
 const [family, focal] = orchardArgs();
@@ -131,4 +131,34 @@ test("a family with no years has no timeline", () => {
   const catalog = { meta: {}, lines: [], people, families: [], links: [], places: [] };
   const idx = indexCatalog(catalog);
   assert.equal(forestTimeline(forest, idx, yearsFor(idx), 2026), null);
+});
+
+test("no living person's name plate shows before the slider's end, and estimates are flagged", () => {
+  const tl = forest.timeline;
+  const living = family.people.filter((p) => p.living);
+  for (const p of living) {
+    for (let year = first; year < end; year++) assert.equal(personShown(tl, p.id, -1, year), false, `${p.id} at ${year}`);
+    assert.equal(personShown(tl, p.id, -1, end), true, p.id);
+    assert.equal(personShown(tl, p.id, -1, null), true, p.id);
+  }
+  forest.trees.forEach((t) => {
+    for (let k = 0; k < t.leafCount; k++) {
+      const id = t.people[Math.floor(k / LEAVES_PER_PERSON)];
+      assert.equal(tl.leafEstimated[t.leafStart + k], years.get(id)?.estimated ? 1 : 0, `${t.line.slug} leaf ${k}`);
+    }
+  });
+  assert.ok(tl.leafEstimated.some((e) => e === 1), "Kennedy has estimated people");
+});
+
+test("the reader states only recorded years, and nothing for the living", () => {
+  const y = (born, died, estimated = false, living = false) => ({ born, died, estimated, living });
+  assert.equal(yearNote(y(1800, 1850), null), null);
+  assert.equal(yearNote(y(1800, 1850), 1790), "1790: not yet born");
+  assert.equal(yearNote(y(1800, 1850, true), 1790), "1790: probably not yet born");
+  assert.equal(yearNote(y(1800, 1850), 1820), null);
+  assert.equal(yearNote(y(1800, 1850), 1860), "1860: died 1850");
+  // No recorded death: the leaves go after LIFESPAN years, but the page states no death.
+  assert.equal(yearNote(y(1800, null), 1900), null);
+  assert.equal(yearNote(y(null, null, false, true), 1700), null);
+  assert.equal(yearNote(undefined, 1700), null);
 });
