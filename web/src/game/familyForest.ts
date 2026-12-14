@@ -18,7 +18,7 @@ const TUFT_RADIUS = 0.45;
 /** Glass pit: clear ground kept around the deepest, widest root, m. */
 const PIT_MARGIN = 1.5;
 /** Foliage sprays per person on the home tree. */
-const SPRAYS_PER_PERSON = 4;
+export const SPRAYS_PER_PERSON = 4;
 
 /** The species a surname grows as: fixed by its name, so a family keeps it across rebuilds. */
 export function speciesForSurname(surname: string): number {
@@ -185,6 +185,8 @@ export type HomeTree = CorpusTree & {
   pitDepth: number;
   /** Drawn as the ancestors' tree (pedigreeTree), ancestors as the crown, not the hourglass. */
   ancestors: boolean;
+  /** Person ids in spray order: spray k is people[floor(k / SPRAYS_PER_PERSON)]. */
+  people: string[];
 };
 
 /**
@@ -246,5 +248,6 @@ export function homeTree(tree: FamilyTree, focal: string, lines: number, focalNa
     pitRadius: Math.max(4, reach + PIT_MARGIN),
     pitDepth: Math.max(2, depth + PIT_MARGIN),
     ancestors,
+    people: tree.people.map((p) => p.id),
   };
 }
