@@ -52,7 +52,6 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
-      - run: npm test
       - name: Fetch the families
         env:
           GH_TOKEN: ${{ github.token }}
@@ -61,6 +60,8 @@ jobs:
           mkdir -p public/families
           tar -xzf "$RUNNER_TEMP/families.tar.gz" -C public/families
           cat public/families/index.json
+      # After the fetch, so the year-model tests run over the bundled families.
+      - run: npm test
       - run: npm run build
       - uses: actions/setup-python@v5
         with:

@@ -103,7 +103,7 @@ export type LineCard = {
   search: string;
 };
 
-const yearOf = (date: string | null | undefined) => {
+export const yearOf = (date: string | null | undefined) => {
   const m = date ? /\d{4}/.exec(date) : null;
   return m ? Number(m[0]) : null;
 };
