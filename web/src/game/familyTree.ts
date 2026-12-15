@@ -71,6 +71,8 @@ export type FamilyTree = {
   /** Curved wood with pipe-model radii, ready for emitBark. Node 0 is the ground point. */
   skeleton: Skeleton;
   people: TreePerson[];
+  /** Per skeleton node, the index into `people` of the person whose edge it is on (the edge's far end), or -1. */
+  owner: Int32Array;
   trunkHeight: number;
   scale: number;
   /** Kinship edges not drawn because their target was already placed. */
@@ -269,13 +271,17 @@ function finish(b: Builder, key: string, f: Frame): FamilyTree {
   const pts: number[] = [];
   const parents: number[] = [];
   const map: number[] = [];
+  const owners: number[] = [];
+  const personAt = new Map(b.people.map((p, q) => [p.node, q]));
   for (let i = 0; i < b.points.length; i++) {
     const p = b.parents[i]!;
     const end = b.points[i]!;
+    const owner = personAt.get(i) ?? -1;
     if (p < 0) {
       map[i] = parents.length;
       pts.push(...end);
       parents.push(-1);
+      owners.push(owner);
       continue;
     }
     const start = b.points[p]!;
@@ -297,11 +303,13 @@ function finish(b: Builder, key: string, f: Frame): FamilyTree {
         a * start[2] + c * ctrl[2] + e * end[2] + sz * off,
       );
       parents.push(last);
+      owners.push(owner);
       last = parents.length - 1;
     }
     map[i] = parents.length;
     pts.push(...end);
     parents.push(last);
+    owners.push(owner);
   }
   const n = parents.length;
   const parentArr = Int32Array.from(parents);
@@ -326,7 +334,7 @@ function finish(b: Builder, key: string, f: Frame): FamilyTree {
   }
   const skeleton: Skeleton = { nodes: Float32Array.from(pts), parents: parentArr, radii, n };
   const people = b.people.map((p) => ({ ...p, node: map[p.node]! }));
-  return { skeleton, people, trunkHeight: f.trunkHeight, scale: f.scale, skipped: b.skipped };
+  return { skeleton, people, owner: Int32Array.from(owners), trunkHeight: f.trunkHeight, scale: f.scale, skipped: b.skipped };
 }
 
 /**

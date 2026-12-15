@@ -31,15 +31,15 @@ function barkMaterial(species: Species) {
     vertexColors: true,
     metalness: 0,
   });
-  // A tree the year slider has not reached collapses (timelineGate.ts).
-  gateByYear(material, "forest-bark-gate");
+  // A tree the year slider has not reached collapses, and wood younger than it is cut (timelineGate.ts).
+  gateByYear(material, "forest-bark-gate-v2", false, true);
   return material;
 }
 
 /** The bark's shadow, collapsed with the bark by the year slider. */
 function barkDepthMaterial() {
   const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
-  gateByYear(depth, "forest-bark-depth-gate");
+  gateByYear(depth, "forest-bark-depth-gate-v2", false, true);
   return depth;
 }
 
@@ -131,6 +131,8 @@ export function Trees({
       for (let v = t.woodStart; v < t.woodStart + t.woodCount; v++) windows.set([forest.timeline.tree[ti]!, ALWAYS[1]], v * 2);
     });
     g.setAttribute("yearWindow", new BufferAttribute(windows, 2));
+    // Each vertex's wood grows in from its person's year; with no timeline, from always.
+    g.setAttribute("woodYear", new BufferAttribute(forest.timeline?.wood[ci] ?? new Float32Array(b.count).fill(ALWAYS[0]), 1));
     g.setAttribute("position", new BufferAttribute(b.pos, 3));
     g.setAttribute("normal", new BufferAttribute(b.normal, 3));
     g.setAttribute("uv", new BufferAttribute(b.uv, 2));
@@ -152,7 +154,7 @@ export function Trees({
       if (a >= tree.woodStart && a < end) kept.push(a, index[i + 1]!, index[i + 2]!);
     }
     const g = new BufferGeometry();
-    for (const name of ["position", "normal", "uv", "color", "yearWindow"]) g.setAttribute(name, source.getAttribute(name));
+    for (const name of ["position", "normal", "uv", "color", "yearWindow", "woodYear"]) g.setAttribute(name, source.getAttribute(name));
     g.setIndex(kept);
     g.computeBoundingSphere();
     return g;

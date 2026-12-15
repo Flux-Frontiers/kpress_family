@@ -2,7 +2,7 @@ import { EXHIBITS, placeExhibits, type Exhibit } from "./exhibits";
 import { indexCatalog, UNKNOWN_LINE, type FamilyCatalog, type FamilyLine } from "./familyCatalog";
 import { foundingYear, homeTree, lineCard, lineGrown, speciesForSurname, type HomeTree, type LineCard } from "./familyForest";
 import { forestTimeline, type ForestTimeline } from "./familyTimeline";
-import { hourglassTree, lineTree, pedigreeTree } from "./familyTree";
+import { hourglassTree, lineTree, pedigreeTree, type FamilyTree } from "./familyTree";
 import { yearsFor } from "./familyYears";
 import { GROW_VERSION, cellKey3, emitBark, emitLeaves, type BarkBuffers, type GrownTree } from "./growTree";
 import { sunflower, wheelLayout } from "./math";
@@ -55,6 +55,8 @@ export type TreeSite = {
   leafCount: number;
   /** Person ids in leaf order: leaf k of this tree is people[floor(k / LEAVES_PER_PERSON)]. */
   people: string[];
+  /** Per person, the index in `people` of the person whose wood theirs grows from, or -1 at the trunk. */
+  parentPerson: number[];
 };
 
 export type RoadSeg = {
@@ -120,7 +122,11 @@ export type Chunk = {
   z: number;
   /** Horizontal radius holding every trunk and crown. */
   radius: number;
-  bark: { count: number; pos: Float32Array; normal: Float32Array; uv: Float32Array; index: Uint32Array };
+  bark: {
+    count: number; pos: Float32Array; normal: Float32Array; uv: Float32Array; index: Uint32Array;
+    /** Per vertex, the index into its tree's `people` of the person whose wood it is, or -1. */
+    person: Int32Array;
+  };
   /** This grove's contiguous range in forest.leaves. */
   leafStart: number;
   leafCount: number;
@@ -197,6 +203,19 @@ export type Forest = {
 
 let cached: Forest | null = null;
 let cachedVersion = "";
+
+/**
+ * Per person on a line tree, the person whose wood theirs grows from: up the
+ * skeleton past their own edge to the next person's node, or -1 at the trunk.
+ */
+function parentPeople(tree: FamilyTree): number[] {
+  const { parents } = tree.skeleton;
+  return tree.people.map((p, q) => {
+    let k = parents[p.node]!;
+    while (k >= 0 && tree.owner[k] === q) k = parents[k]!;
+    return k >= 0 ? tree.owner[k]! : -1;
+  });
+}
 
 function cellKey(cx: number, cz: number): string {
   return cx + ":" + cz;
@@ -455,7 +474,8 @@ function buildForest(family: FamilyCatalog, focal: string, ancestors: boolean): 
       narration: groveNarration(books[0]?.surname ?? genre, books),
     });
     const species = speciesForSurname(books[0]?.surname ?? genre);
-    const bark: BarkBuffers = { pos: [], normal: [], uv: [], index: [] };
+    const bark: BarkBuffers = { pos: [], normal: [], uv: [], index: [], node: [] };
+    const barkPerson: number[] = [];
     const chunkLeafStart = leafPos.length / 3;
 
     books.forEach((line, bi) => {
@@ -465,6 +485,8 @@ function buildForest(family: FamilyCatalog, focal: string, ancestors: boolean): 
       const grown = grownBy[gi]![bi]!;
       const woodStart = bark.pos.length / 3;
       const woodCount = emitBark(grown, x, z, bark, SPECIES[species]!.barkAspect);
+      const familyTree = lineTreesBy[gi]![bi]!;
+      for (let v = woodStart; v < woodStart + woodCount; v++) barkPerson.push(familyTree.owner[bark.node![v]!]!);
       const leafStart = leafPos.length / 3;
       const leafCount = emitLeaves(grown, x, z, leafPos, leafScale, leafTint, leafQuat, 0.22);
       const treeIndex = trees.length;
@@ -486,7 +508,8 @@ function buildForest(family: FamilyCatalog, focal: string, ancestors: boolean): 
         woodCount,
         leafStart,
         leafCount,
-        people: lineTreesBy[gi]![bi]!.people.map((p) => p.id),
+        people: familyTree.people.map((p) => p.id),
+        parentPerson: parentPeople(familyTree),
       });
     });
     chunks.push({
@@ -501,6 +524,7 @@ function buildForest(family: FamilyCatalog, focal: string, ancestors: boolean): 
         normal: new Float32Array(bark.normal),
         uv: new Float32Array(bark.uv),
         index: new Uint32Array(bark.index),
+        person: Int32Array.from(barkPerson),
       },
       leafStart: chunkLeafStart,
       leafCount: leafPos.length / 3 - chunkLeafStart,

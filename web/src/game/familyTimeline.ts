@@ -62,12 +62,67 @@ export function treeFoundings(forest: Forest, index: FamilyIndex): (number | nul
  * :param years: From `yearsFor`.
  * :param foundings: From `treeFoundings`.
  */
-export function leafWindows(forest: Forest, years: Map<string, PersonYears>, foundings: (number | null)[]): Float32Array {
+export function leafWindows(
+  forest: Forest, years: Map<string, PersonYears>, foundings: (number | null)[], wood?: Float32Array[],
+): Float32Array {
   const out = new Float32Array(forest.leaves.count * 2);
   forest.trees.forEach((t, ti) => {
     for (let k = 0; k < t.leafCount; k++) {
-      const w = personWindow(years.get(t.people[Math.floor(k / LEAVES_PER_PERSON)]!), foundings[ti] ?? null);
+      const q = Math.floor(k / LEAVES_PER_PERSON);
+      const w = personWindow(years.get(t.people[q]!), foundings[ti] ?? null);
+      // A leaf waits for its wood (`personWood`), so it never hangs in the air.
+      if (wood) w[0] = Math.max(w[0], wood[ti]![q]!);
       out.set(w, (t.leafStart + k) * 2);
+    }
+  });
+  return out;
+}
+
+/**
+ * The year each person's wood stands from, per line tree in `people` order:
+ * the latest of their own window's start and the wood theirs grows from, so
+ * a limb never stands before the limb under it. A living person's wood, and
+ * so all wood beyond it, waits for the slider's end. Wood has no end: it is
+ * kinship, and stays after a death.
+ *
+ * :param forest: The orchard.
+ * :param years: From `yearsFor`.
+ * :param foundings: From `treeFoundings`.
+ */
+export function personWood(forest: Forest, years: Map<string, PersonYears>, foundings: (number | null)[]): Float32Array[] {
+  return forest.trees.map((t, ti) => {
+    const out = new Float32Array(t.people.length).fill(NaN);
+    const at = (q: number): number => {
+      if (Number.isNaN(out[q]!)) {
+        const own = personWindow(years.get(t.people[q]!), foundings[ti] ?? null)[0];
+        const p = t.parentPerson[q]!;
+        out[q] = p >= 0 ? Math.max(own, at(p)) : own;
+      }
+      return out[q]!;
+    };
+    t.people.forEach((_, q) => at(q));
+    return out;
+  });
+}
+
+/**
+ * Every line-tree bark vertex's year, per grove in forest.chunks bark order,
+ * clamped to the slider's span: the shader cuts the wood younger than the
+ * slider year. Clamping keeps a ring between two years from smearing toward
+ * an open bound.
+ *
+ * :param forest: The orchard.
+ * :param wood: From `personWood`.
+ * :param span: The slider's [first, last].
+ */
+export function woodYears(forest: Forest, wood: Float32Array[], span: [number, number]): Float32Array[] {
+  const out = forest.chunks.map((c) => new Float32Array(c.bark.count).fill(span[0]));
+  forest.trees.forEach((t, ti) => {
+    const person = forest.chunks[t.chunk]!.bark.person;
+    const dest = out[t.chunk]!;
+    for (let v = t.woodStart; v < t.woodStart + t.woodCount; v++) {
+      const q = person[v]!;
+      dest[v] = q < 0 ? span[0] : Math.min(span[1], Math.max(span[0], wood[ti]![q]!));
     }
   });
   return out;
@@ -114,6 +169,10 @@ export type ForestTimeline = {
   tree: Float32Array;
   /** Per marriage arc, the year it appears: its marriage, and not before both trees stand. */
   link: Float32Array;
+  /** Per line tree, per person in `people` order, the year their wood stands from. */
+  personWood: Float32Array[];
+  /** Per grove, per bark vertex, the year its wood stands from, within the span. */
+  wood: Float32Array[];
   /** Per line-tree leaf and per spray: 1 when its person's birth year is estimated. */
   leafEstimated: Float32Array;
   sprayEstimated: Float32Array;
@@ -142,9 +201,10 @@ export function forestTimeline(forest: Forest, index: FamilyIndex, years: Map<st
   }
   const home = forest.corpusTree;
   const sprayEstimated = Float32Array.from({ length: home.foliage.count }, (_, k) => estimated(home.people[Math.floor(k / SPRAYS_PER_PERSON)]));
+  const wood = personWood(forest, years, foundings);
   return {
-    span, leaf: leafWindows(forest, years, foundings), spray: sprayWindows(home, years), tree, link,
-    leafEstimated, sprayEstimated, years,
+    span, leaf: leafWindows(forest, years, foundings, wood), spray: sprayWindows(home, years), tree, link,
+    personWood: wood, wood: woodYears(forest, wood, span), leafEstimated, sprayEstimated, years,
   };
 }
 

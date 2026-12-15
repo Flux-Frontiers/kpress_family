@@ -8,6 +8,12 @@
 // turn autumn and thin out over THIN_YEARS, each leaf dropping at its own
 // year, and a person whose birth year is estimated (`yearEstimated` 1) is
 // drawn dithered, half there, while the slider is on.
+//
+// Line-tree bark goes further too (`wood`): each vertex carries `woodYear`,
+// the year its person's wood stands from, and fragments of wood younger than
+// the slider year are discarded. A discard, not a collapse: bark rings are
+// shared between two people's wood, and collapsing one ring would stretch
+// its quads to the origin.
 
 import { Color, type Material } from "three";
 import { TIMELINE_OFF } from "./familyTimeline";
@@ -71,16 +77,24 @@ export function gateUniforms(uniforms: Record<string, unknown>) {
  * :param material: A three.js material.
  * :param key: Its program cache key.
  * :param instanced: An instanced leaf or spray: thin, turn autumn and dither (color materials only).
+ * :param wood: Line-tree bark: also cut wood younger than the slider year, by its `woodYear` attribute.
  */
-export function gateByYear(material: Material, key: string, instanced = false) {
+export function gateByYear(material: Material, key: string, instanced = false, wood = false) {
   const color = instanced && !("isMeshDepthMaterial" in material);
   material.onBeforeCompile = (shader) => {
     gateUniforms(shader.uniforms);
-    shader.vertexShader = gatePrelude(instanced) + shader.vertexShader.replace(
-      "#include <begin_vertex>", `#include <begin_vertex>\n          ${gateVertex(instanced)}`);
+    let vertex = gateVertex(instanced);
+    if (wood) vertex += "\n          vWoodYear = woodYear;";
+    shader.vertexShader = gatePrelude(instanced) + (wood ? "attribute float woodYear; varying float vWoodYear;\n" : "")
+      + shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\n          ${vertex}`);
     if (color) {
       shader.fragmentShader = GATE_FRAGMENT_PRELUDE + shader.fragmentShader.replace(
         "#include <color_fragment>", `#include <color_fragment>\n          ${GATE_FRAGMENT}`);
+    }
+    if (wood) {
+      shader.fragmentShader = "uniform float timelineYear; varying float vWoodYear;\n" + shader.fragmentShader.replace(
+        "#include <clipping_planes_fragment>",
+        `#include <clipping_planes_fragment>\n          if (timelineYear < ${OFF_EDGE} && vWoodYear > timelineYear) discard;`);
     }
   };
   material.customProgramCacheKey = () => key;

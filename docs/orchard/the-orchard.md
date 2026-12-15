@@ -109,6 +109,9 @@ closed. Close the slider with its **X**.
 - Without a recorded death year, the leaves stay for 70 years.
 - A line's tree appears in its founding year. A marriage arc appears in
   the year of the marriage.
+- A tree's wood grows in with its people: a limb appears in the year its
+  person was born, and never before the limb it grows from. Limbs stay
+  after a death. The wood keeps its final thickness while it grows.
 - Without a recorded birth year, the orchard estimates one from the dated
   people around the person: their marriage, their eldest child, their
   parents' marriage, a sibling, or their own death. Estimated people's
