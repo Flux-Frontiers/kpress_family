@@ -19,11 +19,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   family's first to today, with play and pause. A person's leaves appear
   at their birth and turn autumn and thin out after their death; a line's
   tree stands from its founding and a marriage arc from its marriage. Its
-  wood grows in limb by limb as its people are born. A missing birth year
-  is estimated from the dated people around the person, and estimated
-  people are drawn half-transparent. Living people never get a year and
-  appear only at **Today**. The record reader notes "not yet born" or
-  "died" from recorded years only. `?year=1750` opens at a year.
+  wood grows in limb by limb as its people are born, and the sky turns to
+  the slider's year. A missing birth year is estimated from the dated
+  people around the person, and estimated people are drawn
+  half-transparent. Living people never get a year and appear only at
+  **Today**. The record reader notes "not yet born" or "died" from
+  recorded years only. `?year=1750` opens at a year.
 
 ### Fixed
 

@@ -112,6 +112,8 @@ closed. Close the slider with its **X**.
 - A tree's wood grows in with its people: a limb appears in the year its
   person was born, and never before the limb it grows from. Limbs stay
   after a death. The wood keeps its final thickness while it grows.
+- The sky turns with the slider: the sun, moon, planets and stars stand
+  where they stood at this moment of the year, in the slider's year.
 - Without a recorded birth year, the orchard estimates one from the dated
   people around the person: their marriage, their eldest child, their
   parents' marriage, a sibling, or their own death. Estimated people's

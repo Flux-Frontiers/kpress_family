@@ -112,3 +112,15 @@ test("the season follows the sun, half a year on south of the equator", () => {
   assert.equal(seasonFor(new Date("2026-06-22T12:00:00Z"), NYC), "summer");
   assert.equal(seasonFor(new Date("2026-06-20T12:00:00Z"), NYC), "spring");
 });
+
+test("the year slider's sky: the same moment of the year, in the slider's year", () => {
+  const { inYear } = sky();
+  const now = new Date(2026, 11, 15, 21, 30);
+  assert.equal(inYear(now, null), now);
+  const then = inYear(now, 1750);
+  assert.deepEqual([then.getFullYear(), then.getMonth(), then.getDate(), then.getHours(), then.getMinutes()], [1750, 11, 15, 21, 30]);
+  // 29 February, in a year without one, is the 28th.
+  const leap = inYear(new Date(2024, 1, 29, 12), 1751);
+  assert.deepEqual([leap.getFullYear(), leap.getMonth(), leap.getDate()], [1751, 1, 28]);
+  assert.equal(now.getFullYear(), 2026, "now is not changed");
+});

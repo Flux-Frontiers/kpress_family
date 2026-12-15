@@ -31,3 +31,12 @@ test("planets stand where JPL Horizons puts them, and shine as bright", () => {
     assert.ok(Math.abs(Math.hypot(...p.dir) - 1) < 1e-9, `${name} direction is a unit vector`);
   }
 });
+
+// JPL Horizons, astrometric J2000, geocentric, 00:00 UT: the year slider's sky
+// reaches back before Standish's 1800, and the elements still hold.
+test("the sky of a past year: planets stand where Horizons puts them, within a degree", () => {
+  const mars = planetPositions(new Date("1600-01-10T00:00:00Z")).find((p) => p.name === "Mars");
+  const jupiter = planetPositions(new Date("1750-01-10T00:00:00Z")).find((p) => p.name === "Jupiter");
+  assert.ok(separation(mars.raDeg, mars.decDeg, 144.86212, 18.42766) < 1, "Mars 1600");
+  assert.ok(separation(jupiter.raDeg, jupiter.decDeg, 358.03506, -2.18835) < 1, "Jupiter 1750");
+});

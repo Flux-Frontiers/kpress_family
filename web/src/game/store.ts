@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import type { TimeOfDay } from "./daylight";
-import { effectiveTime, moonPhaseName, nextSunEvent, skyState, timeZonePlace, type Place, type SkyState, type TimeMode } from "./sky";
+import { effectiveTime, inYear, moonPhaseName, nextSunEvent, skyState, timeZonePlace, type Place, type SkyState, type TimeMode } from "./sky";
 import { seasonFor, type SeasonName } from "./seasons";
 import { readPreferences, type Preferences } from "./preferences";
 import { resetInput } from "./input";
@@ -154,6 +154,8 @@ export type GameStore = {
   /** The slider is stepping forward through the years on its own. */
   timelinePlaying: boolean;
   setTimeline: (year: number | null, playing?: boolean) => void;
+  /** Turn the sky to the slider's active year (`activeYear`), or back to now with null. */
+  setSkyYear: (year: number | null) => void;
   /** `?shot=`: a fixed camera on one tree, with no game on screen (portrait.ts). */
   portrait: Portrait | null;
   setPortrait: (portrait: Portrait | null) => void;
@@ -245,9 +247,17 @@ const autoSeason = (place: Place | null) => seasonFor(new Date(), place ?? timeZ
 /** A season was picked this visit, so the place arriving later does not change it. */
 let seasonPicked = false;
 
-/** What the sky shows: the moment the mode picks, the sun and moon there, and what the HUD says of them. */
-function readSky(mode: TimeMode, place: Place | null, now = new Date()) {
-  const where = place ?? timeZonePlace(now);
+/** The year the sky is turned to by the year slider, or null for now. */
+let skyYear: number | null = null;
+
+/**
+ * What the sky shows: the moment the mode picks, the sun and moon there, and
+ * what the HUD says of them. With the year slider on, the same moment of the
+ * slider's year.
+ */
+function readSky(mode: TimeMode, place: Place | null, now = inYear(new Date(), skyYear)) {
+  // The place from today's time zone: a past year's zone is local mean time, a degree or so off.
+  const where = place ?? timeZonePlace(new Date());
   const sky = skyState(effectiveTime(mode, now, where), where);
   return {
     sky,
@@ -315,6 +325,11 @@ export const useGame = create<GameStore>((set, get) => ({
   timelineYear: null,
   timelinePlaying: false,
   setTimeline: (timelineYear, timelinePlaying = false) => set({ timelineYear, timelinePlaying }),
+  setSkyYear: (year) => {
+    if (year === skyYear) return;
+    skyYear = year;
+    set(readSky(get().timeMode, get().place));
+  },
   portrait: null,
   setPortrait: (portrait) => set({ portrait }),
   setTimeMode: (timeMode) => set({ timeMode, ...readSky(timeMode, get().place) }),

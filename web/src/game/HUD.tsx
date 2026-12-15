@@ -4,7 +4,7 @@ import { COARSE_POINTER } from "./Environment";
 import { exhibitApproach, type Exhibit } from "./exhibits";
 import { lineMatchesQuery, groveApproach, searchTrees, treeApproach, type Forest, type Grove, type TreeSite } from "./forest";
 import { albumRank, ALBUM_RANKS } from "./familyForest";
-import { standing, treeShown } from "./familyTimeline";
+import { activeYear, standing, treeShown } from "./familyTimeline";
 import { TimelineBar, useTimelinePlayback } from "./TimelineBar";
 import { GenreGlyph } from "./GenreGlyph";
 import { SPECIES, speciesFor } from "./species";
@@ -42,6 +42,9 @@ export function HUD({ forest }: { forest: Forest }) {
     useGame.getState().setTimeline(timelineYear === null && span ? span[0] : null, timelineYear === null && !!span);
   };
   useTimelinePlayback(forest);
+  // The sky turns with the slider: the same moment of the year, in its year; at Today, now.
+  const skyYear = activeYear(forest.timeline, timelineYear);
+  useEffect(() => useGame.getState().setSkyYear(skyYear), [skyYear]);
   const searchPick = useGame((s) => s.searchPick);
   const cardSlug = useGame((s) => s.cardSlug);
   const pinnedSlug = useGame((s) => s.pinnedSlug);
