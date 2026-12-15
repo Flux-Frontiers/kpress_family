@@ -162,3 +162,66 @@ test("the reader states only recorded years, and nothing for the living", () => 
   assert.equal(yearNote(y(null, null, false, true), 1700), null);
   assert.equal(yearNote(undefined, 1700), null);
 });
+
+// Phase 2: wood grows in. Each bark vertex belongs to the person whose kinship
+// edge it sweeps, and a person's wood stands from the latest year on the path
+// down to the trunk, so no limb or leaf floats.
+test("every line-tree bark vertex knows its person", () => {
+  forest.trees.forEach((t) => {
+    const person = forest.chunks[t.chunk].bark.person;
+    assert.equal(person.length, forest.chunks[t.chunk].bark.count);
+    let owned = 0;
+    for (let v = t.woodStart; v < t.woodStart + t.woodCount; v++) {
+      assert.ok(person[v] >= -1 && person[v] < t.people.length, `${t.line.slug} vertex ${v}`);
+      if (person[v] >= 0) owned++;
+    }
+    assert.ok(owned > 0, t.line.slug);
+    assert.equal(t.parentPerson.length, t.people.length);
+    t.parentPerson.forEach((p, q) => assert.ok(p >= -1 && p < t.people.length && p !== q, `${t.line.slug} person ${q}`));
+  });
+});
+
+test("wood never stands before the wood it grows from, and no leaf before its wood", () => {
+  const tl = forest.timeline;
+  assert.equal(tl.wood.length, forest.chunks.length);
+  forest.trees.forEach((t, ti) => {
+    const wood = tl.personWood[ti];
+    assert.equal(wood.length, t.people.length);
+    t.parentPerson.forEach((p, q) => { if (p >= 0) assert.ok(wood[q] >= wood[p], `${t.line.slug} person ${q}`); });
+    for (let k = 0; k < t.leafCount; k++) {
+      const q = Math.floor(k / LEAVES_PER_PERSON);
+      assert.ok(tl.leaf[(t.leafStart + k) * 2] >= wood[q], `${t.line.slug} leaf ${k}`);
+    }
+    const bark = tl.wood[t.chunk];
+    for (let v = t.woodStart; v < t.woodStart + t.woodCount; v++) {
+      assert.ok(bark[v] >= tl.span[0] && bark[v] <= tl.span[1], `${t.line.slug} vertex ${v}`);
+    }
+  });
+});
+
+test("a living person's wood waits for the slider's end", () => {
+  const tl = forest.timeline;
+  const living = new Set(family.people.filter((p) => p.living).map((p) => p.id));
+  let checked = 0;
+  forest.trees.forEach((t, ti) => {
+    const person = forest.chunks[t.chunk].bark.person;
+    for (let v = t.woodStart; v < t.woodStart + t.woodCount; v++) {
+      if (person[v] >= 0 && living.has(t.people[person[v]])) {
+        assert.equal(tl.wood[t.chunk][v], tl.span[1], `${t.line.slug} vertex ${v}`);
+        checked++;
+      }
+    }
+  });
+  assert.ok(checked > 0, "Kennedy has living people on its line trees");
+});
+
+test("a tree's wood grows in over the years", () => {
+  const tl = forest.timeline;
+  const grows = forest.trees.some((t) => {
+    const bark = tl.wood[t.chunk];
+    const ys = new Set();
+    for (let v = t.woodStart; v < t.woodStart + t.woodCount; v++) if (bark[v] > tl.span[0] && bark[v] < tl.span[1]) ys.add(bark[v]);
+    return ys.size >= 3;
+  });
+  assert.ok(grows, "some Kennedy tree's wood stands at three or more different years");
+});
