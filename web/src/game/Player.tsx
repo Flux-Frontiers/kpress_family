@@ -200,7 +200,8 @@ export function Player({ forest, playing }: { forest: Forest; playing: boolean }
       const endTour = () => {
         const wasTouring = Boolean(tourState.tour);
         tourState.tour = null;
-        game.setTourNote(null);
+        // Only the ring tour's own note: the tour through the years (lineTour.ts) shows its notes in free drive.
+        if (wasTouring) game.setTourNote(null);
         if (game.tourStop) {
           game.setTourStop(null);
           hush();

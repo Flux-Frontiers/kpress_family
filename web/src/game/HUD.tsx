@@ -5,7 +5,8 @@ import { exhibitApproach, type Exhibit } from "./exhibits";
 import { lineMatchesQuery, groveApproach, searchTrees, treeApproach, type Forest, type Grove, type TreeSite } from "./forest";
 import { albumRank, ALBUM_RANKS } from "./familyForest";
 import { activeYear, standing, treeShown } from "./familyTimeline";
-import { TimelineBar, useTimelinePlayback } from "./TimelineBar";
+import { TimelineBar, useLineTour, useTimelinePlayback } from "./TimelineBar";
+import { planLineTour, type LineTourPlan } from "./lineTour";
 import { GenreGlyph } from "./GenreGlyph";
 import { SPECIES, speciesFor } from "./species";
 import { saveScreenshot } from "./screenshot";
@@ -42,6 +43,8 @@ export function HUD({ forest }: { forest: Forest }) {
     useGame.getState().setTimeline(timelineYear === null && span ? span[0] : null, timelineYear === null && !!span);
   };
   useTimelinePlayback(forest);
+  useLineTour(forest);
+  const lineTour = useGame((s) => s.lineTour);
   // The sky turns with the slider: the same moment of the year, in its year; at Today, now.
   const skyYear = activeYear(forest.timeline, timelineYear);
   useEffect(() => useGame.getState().setSkyYear(skyYear), [skyYear]);
@@ -91,6 +94,7 @@ export function HUD({ forest }: { forest: Forest }) {
   const showBook = Boolean(nearby && (pinnedSlug || nearby.line.slug !== nearbyDismissed));
   const bookDist = nearby ? Math.hypot(nearby.x - x, nearby.z - z) : Infinity;
   const pressed = nearby ? library.includes(nearby.line.slug) : false;
+  const nearbyTour = useMemo(() => (nearby ? planLineTour(forest, forest.trees.indexOf(nearby)) : null), [forest, nearby]);
   // A line that lifts the album to a new rank says so, in place of the usual toast.
   const rank = albumRank(library.length, forest.trees.length);
   const lastRank = useRef(rank);
@@ -401,7 +405,9 @@ export function HUD({ forest }: { forest: Forest }) {
             </article>
           ) : tourNote && !silent ? (
             <article className="rounded-lg border border-border bg-surface/94 p-3 sm:p-4" aria-live="polite">
-              <p className="flex items-center gap-2 text-xs tracking-wide text-muted uppercase">On the ring</p>
+              <p className="flex items-center gap-2 text-xs tracking-wide text-muted uppercase">
+                {lineTour ? `Through the years · ${forest.trees[lineTour.tree]?.line.title ?? ""}` : "On the ring"}
+              </p>
               <p className="mt-1 text-sm leading-relaxed text-fg/90">{tourNote}</p>
             </article>
           ) : atRedwood ? (
@@ -468,6 +474,12 @@ export function HUD({ forest }: { forest: Forest }) {
                   className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-border px-4 text-sm text-fg">
                   <BookOpen className="size-4" strokeWidth={1.75} /> Open the records
                 </button>
+                {nearbyTour ? (
+                  <button type="button" onClick={() => watchGrow(nearby, forest, nearbyTour, bookDist)}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-border px-4 text-sm text-fg">
+                    <History className="size-4" strokeWidth={1.75} /> Watch it grow
+                  </button>
+                ) : null}
                 {godEye ? (
                   <button type="button" onClick={() => flyToTree(nearby, forest)}
                     className="min-h-11 rounded-md border border-primary/60 px-4 text-sm text-fg">
@@ -547,6 +559,16 @@ function jumpToTree(t: TreeSite, forest: Forest) {
   s.pickSearch(t.line.slug);
   s.pinTree(t.line.slug);
   s.requestJump(treeApproach(t, s.x, s.z), t.line.title);
+  (document.activeElement as HTMLElement | null)?.blur();
+}
+
+/**
+ * Start the tour through the years at a tree: from afar the cart jumps there
+ * first, then parks while the slider plays the line.
+ */
+function watchGrow(t: TreeSite, forest: Forest, plan: LineTourPlan, dist: number) {
+  if (dist >= READ_RANGE) jumpToTree(t, forest);
+  useGame.getState().setLineTour(plan);
   (document.activeElement as HTMLElement | null)?.blur();
 }
 

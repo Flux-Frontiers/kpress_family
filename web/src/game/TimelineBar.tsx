@@ -1,6 +1,9 @@
 import { Pause, Play, X } from "lucide-react";
 import { useEffect } from "react";
 import type { Forest } from "./forest";
+import { loadPersonPage } from "./familyCatalog";
+import { spokenLife } from "./lineTour";
+import { hush, speak, speaking } from "./speech";
 import { useGame } from "./store";
 
 /** How long the slider rests on each step while it plays, ms. */
@@ -73,4 +76,59 @@ export function TimelineBar({ forest }: { forest: Forest }) {
         className="mt-1 w-full" />
     </div>
   );
+}
+
+/** At least this long on each birth, ms, spoken or not. */
+const STOP_MS = 2500;
+/** Cart speed, m/s, that means the driver has taken over and the tour ends. */
+const DRIVE_OFF = 1;
+
+/**
+ * Plays the tour through the years (lineTour.ts): steps the slider from the
+ * line's first year to its last, and at each recorded birth holds while the
+ * person's life is shown and, with narration on, read. Moving the slider,
+ * closing it or driving off ends the tour. In the HUD.
+ */
+export function useLineTour(forest: Forest) {
+  const plan = useGame((s) => s.lineTour);
+  useEffect(() => {
+    if (!plan) return;
+    let k = 0;
+    let set = plan.from;
+    let holdUntil = 0;
+    let loading = false;
+    const started = Date.now();
+    const stride = playStride([plan.from, plan.to]);
+    const end = () => {
+      if (useGame.getState().lineTour === plan) useGame.getState().setLineTour(null);
+      hush();
+    };
+    const id = window.setInterval(() => {
+      const s = useGame.getState();
+      const takenOver = s.timelineYear !== set || s.timelinePlaying || (Date.now() - started > 1500 && Math.abs(s.speed) > DRIVE_OFF);
+      if (takenOver) return end();
+      if (loading || Date.now() < holdUntil || speaking()) return;
+      const stop = plan.stops[k];
+      if (stop && stop.year <= set) {
+        k++;
+        loading = true;
+        loadPersonPage(s.familyBase, stop.id)
+          .then(spokenLife)
+          .catch(() => null)
+          .then((text) => {
+            loading = false;
+            const now = useGame.getState();
+            if (now.lineTour !== plan || !text) return;
+            now.setTourNote(text);
+            holdUntil = Date.now() + Math.max(STOP_MS, now.preferences.narrate ? 0 : text.split(/\s+/).length * 300);
+            if (now.preferences.narrate && !now.preferences.silent) speak(text);
+          });
+        return;
+      }
+      if (set >= plan.to) return end();
+      set = Math.min(plan.to, set + stride, stop ? Math.max(stop.year, set + 1) : Infinity);
+      s.setTimeline(set, false);
+    }, STEP_MS);
+    return () => window.clearInterval(id);
+  }, [plan, forest]);
 }

@@ -114,6 +114,12 @@ closed. Close the slider with its **X**.
   after a death. The wood keeps its final thickness while it grows.
 - The sky turns with the slider: the sun, moon, planets and stars stand
   where they stood at this moment of the year, in the slider's year.
+- **Watch it grow** on a line's card parks you at its tree and plays the
+  slider from the line's first recorded birth. At each recorded birth it
+  pauses and shows the person's name, birth and death; with narration on,
+  it reads them aloud. Estimated and undated people grow in without a
+  word, and living people are never read. Move the slider, close it or
+  drive off to end it.
 - Without a recorded birth year, the orchard estimates one from the dated
   people around the person: their marriage, their eldest child, their
   parents' marriage, a sibling, or their own death. Estimated people's

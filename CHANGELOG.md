@@ -20,11 +20,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   at their birth and turn autumn and thin out after their death; a line's
   tree stands from its founding and a marriage arc from its marriage. Its
   wood grows in limb by limb as its people are born, and the sky turns to
-  the slider's year. A missing birth year is estimated from the dated
-  people around the person, and estimated people are drawn
-  half-transparent. Living people never get a year and appear only at
-  **Today**. The record reader notes "not yet born" or "died" from
-  recorded years only. `?year=1750` opens at a year.
+  the slider's year. **Watch it grow** on a line's card plays the slider
+  at its tree and reads each recorded birth: name, birth and death. A
+  missing birth year is estimated from the dated people around the person,
+  and estimated people are drawn half-transparent. Living people never get
+  a year and appear only at **Today**. The record reader notes "not yet
+  born" or "died" from recorded years only. `?year=1750` opens at a year.
 
 ### Fixed
 
