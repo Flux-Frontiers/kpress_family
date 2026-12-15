@@ -7,6 +7,7 @@ import { resetInput } from "./input";
 import { clearTourHeard } from "./tourScript";
 import type { Portrait } from "./portrait";
 import type { GroundCamera } from "./godEye";
+import type { LineTourPlan } from "./lineTour";
 
 const SAVE_KEY = "kpf-library-v1";
 /** Each family's album, groves visited and home person, under this prefix and its slug. */
@@ -154,6 +155,10 @@ export type GameStore = {
   /** The slider is stepping forward through the years on its own. */
   timelinePlaying: boolean;
   setTimeline: (year: number | null, playing?: boolean) => void;
+  /** The tour through the years (lineTour.ts) under way, or null. */
+  lineTour: LineTourPlan | null;
+  /** Start a line's tour (the slider is set to its first year), or end it with null. */
+  setLineTour: (plan: LineTourPlan | null) => void;
   /** Turn the sky to the slider's active year (`activeYear`), or back to now with null. */
   setSkyYear: (year: number | null) => void;
   /** `?shot=`: a fixed camera on one tree, with no game on screen (portrait.ts). */
@@ -325,6 +330,10 @@ export const useGame = create<GameStore>((set, get) => ({
   timelineYear: null,
   timelinePlaying: false,
   setTimeline: (timelineYear, timelinePlaying = false) => set({ timelineYear, timelinePlaying }),
+  lineTour: null,
+  setLineTour: (lineTour) => set(lineTour
+    ? { lineTour, travelMode: "free", timelineYear: lineTour.from, timelinePlaying: false, tourNote: null }
+    : { lineTour: null, tourNote: null }),
   setSkyYear: (year) => {
     if (year === skyYear) return;
     skyYear = year;
@@ -345,7 +354,7 @@ export const useGame = create<GameStore>((set, get) => ({
       playing: false, paused: false, travelMode: "free", tourStop: null, tourNote: null,
       libraryOpen: false, atlasOpen: false, catalogOpen: false, helpOpen: false, plaque: null, readingSlug: null,
       jump: null, flight: null, query: "", searchPick: null, pinnedSlug: null, cardSlug: null, nearbySlug: null,
-      selectedGrove: null, toast: null, cleanView: false, timelineYear: null, timelinePlaying: false,
+      selectedGrove: null, toast: null, cleanView: false, timelineYear: null, timelinePlaying: false, lineTour: null,
     });
   },
   pause: (v) => {
