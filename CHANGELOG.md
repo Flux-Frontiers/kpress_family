@@ -32,6 +32,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - **A death recorded before the birth is ignored.** A slip such as 0074
   for 1674 no longer stretches a family's span back to AD 74.
 
+### Security
+
+- **vite 8.3.7** (was 8.3.6) for a critical advisory against 8.3.0-8.3.6:
+  anyone on the network could run code on a computer with the dev server
+  open to it, and `npm run dev` opens it. The floor in `web/package.json`
+  is now `^8.3.7`. Run `npm ci` in `web/` in every checkout. The built site
+  is not affected.
+
 ## [0.2.0] - 2026-11-08
 
 ### Added
