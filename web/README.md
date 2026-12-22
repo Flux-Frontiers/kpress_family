@@ -20,6 +20,9 @@ directory is personal data and is never committed. `?family=<slug>` picks the
 family, `?focal=<id>` the home tree's person, and `?tree=<line id>` opens
 beside a line's tree; see the top-level README for the order of choice.
 
+`make web-dev` answers this computer only. `make web-dev-lan` also answers
+other devices on your network, to try the orchard on a phone or iPad.
+
 `make web-test` runs the node tests, and `make web-build` typechecks and
 builds.
 
