@@ -4,6 +4,7 @@ import { Group, MathUtils, PerspectiveCamera, Vector3 } from "three";
 import { Cart, WHEEL_R } from "./Cart";
 import { cartLoad, NEUTRAL_COVER } from "./cartLoad";
 import { EXPOSURE } from "./Environment";
+import { standing } from "./familyTimeline";
 import { atGroveStop, treesNear, type Forest } from "./forest";
 import { addDragLook, resetInput, sampleActions, setDragging } from "./input";
 import { crownFrame, flightPose, FOLLOW_BACK, FOLLOW_CAMERA, FOLLOW_UP, forestGodLimits, HIGH_AHEAD, HIGH_CAMERA, HIGH_LOOK_UP, godPose, groundPose, resetGodView, type Vec3 } from "./godEye";
@@ -199,7 +200,8 @@ export function Player({ forest, playing }: { forest: Forest; playing: boolean }
       const endTour = () => {
         const wasTouring = Boolean(tourState.tour);
         tourState.tour = null;
-        game.setTourNote(null);
+        // Only the ring tour's own note: the tour through the years (lineTour.ts) shows its notes in free drive.
+        if (wasTouring) game.setTourNote(null);
         if (game.tourStop) {
           game.setTourStop(null);
           hush();
@@ -257,7 +259,7 @@ export function Player({ forest, playing }: { forest: Forest; playing: boolean }
           }
         }
       }
-      stepVehicle(forest, throttle, steer, a.boost, dt, { ...preferences, brake: a.brake || tourBrake });
+      stepVehicle(forest, throttle, steer, a.boost, dt, { ...preferences, brake: a.brake || tourBrake, year: useGame.getState().timelineYear });
       // A drag turns the view with the hand, as a mouse look does: right looks right, down looks down.
       pitch.current = clamp(pitch.current + a.pitch * 1.1 * dt - a.dragY * DRAG_LOOK, -0.45, 0.75);
       // Held arrows or a drag pan up to ~110° either way; let go, the view eases back ahead.
@@ -265,7 +267,7 @@ export function Player({ forest, playing }: { forest: Forest; playing: boolean }
       if (!a.look && !a.dragging) look.current *= Math.exp(-3 * dt);
 
       if (a.interact) {
-        const near = treesNear(forest, sim.x, sim.z, 6.8);
+        const near = treesNear(forest, sim.x, sim.z, 6.8).filter((t) => standing(forest, t, useGame.getState().timelineYear));
         let best = near[0];
         let bestD = Infinity;
         for (const t of near) {
@@ -409,7 +411,7 @@ export function Player({ forest, playing }: { forest: Forest; playing: boolean }
     if (wheelL.current) wheelL.current.rotation.x += spin;
     if (wheelR.current) wheelR.current.rotation.x += spin;
 
-    const near = treesNear(forest, sim.x, sim.z, 16);
+    const near = treesNear(forest, sim.x, sim.z, 16).filter((t) => standing(forest, t, useGame.getState().timelineYear));
     let bestSlug: string | null = null;
     let bestD = 16;
     for (const t of near) {

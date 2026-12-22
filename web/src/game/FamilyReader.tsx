@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { loadFamilyCatalog, loadPersonPage, type FamilyCatalog, type PersonPage } from "./familyCatalog";
 import type { LineCard } from "./familyForest";
 import { useGame } from "./store";
+import { activeYear, yearNote, type ForestTimeline } from "./familyTimeline";
 
 /** Where the app is served from; the families sit under it (`make family`, never committed). */
 export const ASSET_ROOT = import.meta.env.BASE_URL;
@@ -32,7 +33,7 @@ type Load<T> = { state: "loading" } | { state: "error"; message: string } | { st
  * the summary, events, relatives and the GEDCOM record lines. A relative is a
  * link: on this line it turns the page, on another it opens that line.
  */
-export function FamilyReader({ line, home }: { line: LineCard; home: string }) {
+export function FamilyReader({ line, home, timeline }: { line: LineCard; home: string; timeline: ForestTimeline | null }) {
   const close = () => useGame.getState().openReader(null);
   const base = useGame((s) => s.familyBase);
   /** Regrow the orchard with this person's hourglass at the hub. */
@@ -52,6 +53,9 @@ export function FamilyReader({ line, home }: { line: LineCard; home: string }) {
   const [attempt, setAttempt] = useState(0);
   const pane = useRef<HTMLDivElement>(null);
   const current = roster[Math.min(index, roster.length - 1)];
+  // At the year slider's year: "not yet born" or "died 1799" (familyTimeline.ts yearNote).
+  const sliderYear = useGame((s) => s.timelineYear);
+  const note = current ? yearNote(timeline?.years.get(current.id), activeYear(timeline, sliderYear)) : null;
 
   useEffect(() => {
     let live = true;
@@ -120,6 +124,7 @@ export function FamilyReader({ line, home }: { line: LineCard; home: string }) {
             <p className="text-xs tracking-wide text-muted uppercase">{line.title}{line.span ? ` · ${line.span}` : ""}</p>
             <h2 id="reader-title" className="font-display text-2xl leading-tight sm:text-3xl">{current?.name ?? line.title}</h2>
             {current?.years ? <p className="text-sm text-muted">{current.years}</p> : null}
+            {note ? <p className="text-sm text-primary">{note}</p> : null}
           </div>
           {current && page.state === "ready" && !page.value.living ? (
             home === current.id ? (

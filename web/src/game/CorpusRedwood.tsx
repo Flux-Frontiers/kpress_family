@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, InstancedMesh, MeshDepthMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, RepeatWrapping, RGBADepthPacking, SRGBColorSpace } from "three";
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, InstancedBufferAttribute, InstancedMesh, MeshDepthMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, RepeatWrapping, RGBADepthPacking, SRGBColorSpace } from "three";
 import { COARSE_POINTER, textureAnisotropy } from "./Environment";
 import { openPerson } from "./FamilyReader";
 import { HUB_PLAQUE_DIR, HUB_PLAQUE_DIST, type Forest } from "./forest";
 import type { SeasonName } from "./seasons";
 import { Lectern } from "./Signposts";
 import { useGame } from "./store";
+import { gateByYear } from "./timelineGate";
 import { UplightFixtures, useUplitMaterials } from "./Uplights";
 
 // Redwoods are evergreen: the crown keeps its colour through the year, a touch
@@ -183,20 +184,39 @@ export function CorpusRedwood({ forest, season, wood = true }: { forest: Forest;
   // Floodlit from lamps round the root flare at night (Uplights.tsx), fading up the trunk.
   useUplitMaterials(useMemo(() => [barkMat], [barkMat]), "#ffe2c0", 1.0, 8);
   // A unit card in the ground plane: x along the spray, z across it.
-  const spray = useMemo(() => new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), []);
+  // Each spray carries its person's window for the year slider (timelineGate.ts).
+  const spray = useMemo(() => {
+    const g = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const windows = new Float32Array(Math.max(1, c.foliage.count) * 2).fill(1e7);
+    for (let k = 0; k < windows.length; k += 2) windows[k] = -1e7;
+    if (forest.timeline) windows.set(forest.timeline.spray);
+    g.setAttribute("yearWindow", new InstancedBufferAttribute(windows, 2));
+    const estimated = new Float32Array(Math.max(1, c.foliage.count));
+    if (forest.timeline) estimated.set(forest.timeline.sprayEstimated);
+    g.setAttribute("yearEstimated", new InstancedBufferAttribute(estimated, 1));
+    return g;
+  }, [c, forest.timeline]);
   const sprayMap = useMemo(sprayTexture, []);
-  const sprayMat = useMemo(() => new MeshStandardMaterial({ map: sprayMap, alphaTest: 0.5, side: DoubleSide, roughness: 0.85 }), [sprayMap]);
-  const sprayDepth = useMemo(() => new MeshDepthMaterial({ depthPacking: RGBADepthPacking, map: sprayMap, alphaTest: 0.5, side: DoubleSide }), [sprayMap]);
+  const sprayMat = useMemo(() => {
+    const m = new MeshStandardMaterial({ map: sprayMap, alphaTest: 0.5, side: DoubleSide, roughness: 0.85 });
+    gateByYear(m, "redwood-spray-gate-v2", true);
+    return m;
+  }, [sprayMap]);
+  const sprayDepth = useMemo(() => {
+    const m = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, map: sprayMap, alphaTest: 0.5, side: DoubleSide });
+    gateByYear(m, "redwood-spray-depth-gate-v2", true);
+    return m;
+  }, [sprayMap]);
   useEffect(() => () => bark.dispose(), [bark]);
   useEffect(() => () => {
     barkMat.map?.dispose();
     barkMat.normalMap?.dispose();
     barkMat.dispose();
-    spray.dispose();
     sprayMap.dispose();
     sprayMat.dispose();
     sprayDepth.dispose();
-  }, [barkMat, spray, sprayMap, sprayMat, sprayDepth]);
+  }, [barkMat, sprayMap, sprayMat, sprayDepth]);
+  useEffect(() => () => spray.dispose(), [spray]);
 
   const ref = useRef<InstancedMesh>(null);
   useLayoutEffect(() => {

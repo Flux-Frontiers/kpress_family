@@ -21,7 +21,7 @@ on:
       - "mkdocs.yml"
       - ".github/workflows/web.yml"
   pull_request:
-    branches: [main]
+    branches: [main, develop]
     paths:
       - "web/**"
       - "!web/**.md"

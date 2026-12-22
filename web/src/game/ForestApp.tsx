@@ -7,6 +7,7 @@ import { StartScreen } from "./StartScreen";
 import { TouchControls } from "./TouchControls";
 import { installControlsTest } from "./controlsTest";
 import { treeFromSearch } from "./deepLink";
+import { yearFromSearch } from "./familyTimeline";
 import { commonFrame, portraitPose, shotSlug, treeExtent, type Extent, type Frame } from "./portrait";
 import { chooseFamily, indexCatalog, loadFamilyCatalog, loadFamilyIndex, type FamilyCatalog, type FamilyEntry } from "./familyCatalog";
 import { ASSET_ROOT } from "./FamilyReader";
@@ -122,6 +123,11 @@ export function ForestApp() {
 
   // `?tree=<slug>` opens the drive beside that book's tree instead of at home.
   const linked = useMemo(() => (forest ? treeFromSearch(window.location.search, forest.trees) : undefined), [forest]);
+  // `?year=1750` opens the year slider at that year.
+  useEffect(() => {
+    const year = forest ? yearFromSearch(window.location.search, forest.timeline?.span ?? null) : null;
+    if (year !== null) useGame.getState().setTimeline(year);
+  }, [forest]);
 
   // `?shot=<slug>`: the tree alone, at midday in summer, for the book gallery (portrait.ts).
   // `window.__shot(slug)` aims at another tree without regrowing the forest.

@@ -1,12 +1,13 @@
 import { create } from "zustand";
 import type { TimeOfDay } from "./daylight";
-import { effectiveTime, moonPhaseName, nextSunEvent, skyState, timeZonePlace, type Place, type SkyState, type TimeMode } from "./sky";
+import { effectiveTime, inYear, moonPhaseName, nextSunEvent, skyState, timeZonePlace, type Place, type SkyState, type TimeMode } from "./sky";
 import { seasonFor, type SeasonName } from "./seasons";
 import { readPreferences, type Preferences } from "./preferences";
 import { resetInput } from "./input";
 import { clearTourHeard } from "./tourScript";
 import type { Portrait } from "./portrait";
 import type { GroundCamera } from "./godEye";
+import type { LineTourPlan } from "./lineTour";
 
 const SAVE_KEY = "kpf-library-v1";
 /** Each family's album, groves visited and home person, under this prefix and its slug. */
@@ -146,6 +147,20 @@ export type GameStore = {
   readingSlug: string | null;
   /** Hide the HUD's buttons, cards and search, leaving the map and the driving controls. */
   cleanView: boolean;
+  /**
+   * The year slider (familyTimeline.ts): the year the orchard is shown at, or
+   * null when it is off and everyone shows. Separate from the sky's clock (timeMode).
+   */
+  timelineYear: number | null;
+  /** The slider is stepping forward through the years on its own. */
+  timelinePlaying: boolean;
+  setTimeline: (year: number | null, playing?: boolean) => void;
+  /** The tour through the years (lineTour.ts) under way, or null. */
+  lineTour: LineTourPlan | null;
+  /** Start a line's tour (the slider is set to its first year), or end it with null. */
+  setLineTour: (plan: LineTourPlan | null) => void;
+  /** Turn the sky to the slider's active year (`activeYear`), or back to now with null. */
+  setSkyYear: (year: number | null) => void;
   /** `?shot=`: a fixed camera on one tree, with no game on screen (portrait.ts). */
   portrait: Portrait | null;
   setPortrait: (portrait: Portrait | null) => void;
@@ -237,9 +252,17 @@ const autoSeason = (place: Place | null) => seasonFor(new Date(), place ?? timeZ
 /** A season was picked this visit, so the place arriving later does not change it. */
 let seasonPicked = false;
 
-/** What the sky shows: the moment the mode picks, the sun and moon there, and what the HUD says of them. */
-function readSky(mode: TimeMode, place: Place | null, now = new Date()) {
-  const where = place ?? timeZonePlace(now);
+/** The year the sky is turned to by the year slider, or null for now. */
+let skyYear: number | null = null;
+
+/**
+ * What the sky shows: the moment the mode picks, the sun and moon there, and
+ * what the HUD says of them. With the year slider on, the same moment of the
+ * slider's year.
+ */
+function readSky(mode: TimeMode, place: Place | null, now = inYear(new Date(), skyYear)) {
+  // The place from today's time zone: a past year's zone is local mean time, a degree or so off.
+  const where = place ?? timeZonePlace(new Date());
   const sky = skyState(effectiveTime(mode, now, where), where);
   return {
     sky,
@@ -304,6 +327,18 @@ export const useGame = create<GameStore>((set, get) => ({
   plaque: null,
   readingSlug: null,
   cleanView: false,
+  timelineYear: null,
+  timelinePlaying: false,
+  setTimeline: (timelineYear, timelinePlaying = false) => set({ timelineYear, timelinePlaying }),
+  lineTour: null,
+  setLineTour: (lineTour) => set(lineTour
+    ? { lineTour, travelMode: "free", timelineYear: lineTour.from, timelinePlaying: false, tourNote: null }
+    : { lineTour: null, tourNote: null }),
+  setSkyYear: (year) => {
+    if (year === skyYear) return;
+    skyYear = year;
+    set(readSky(get().timeMode, get().place));
+  },
   portrait: null,
   setPortrait: (portrait) => set({ portrait }),
   setTimeMode: (timeMode) => set({ timeMode, ...readSky(timeMode, get().place) }),
@@ -319,7 +354,7 @@ export const useGame = create<GameStore>((set, get) => ({
       playing: false, paused: false, travelMode: "free", tourStop: null, tourNote: null,
       libraryOpen: false, atlasOpen: false, catalogOpen: false, helpOpen: false, plaque: null, readingSlug: null,
       jump: null, flight: null, query: "", searchPick: null, pinnedSlug: null, cardSlug: null, nearbySlug: null,
-      selectedGrove: null, toast: null, cleanView: false,
+      selectedGrove: null, toast: null, cleanView: false, timelineYear: null, timelinePlaying: false, lineTour: null,
     });
   },
   pause: (v) => {

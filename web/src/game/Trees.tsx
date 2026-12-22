@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedMesh, MeshDepthMaterial, MeshStandardMaterial, Object3D, RepeatWrapping, RGBADepthPacking, Shape, ShapeGeometry, SRGBColorSpace, TextureLoader, Vector2 } from "three";
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, MeshDepthMaterial, MeshStandardMaterial, Object3D, RepeatWrapping, RGBADepthPacking, Shape, ShapeGeometry, SRGBColorSpace, TextureLoader, Vector2 } from "three";
 import { COARSE_POINTER, textureAnisotropy } from "./Environment";
 import { useGame } from "./store";
 import type { Forest } from "./forest";
 import { lineMatchesQuery } from "./forest";
+import { activeYear, TIMELINE_OFF } from "./familyTimeline";
+import { GATE_FRAGMENT, GATE_FRAGMENT_PRELUDE, gateByYear, gatePrelude, gateUniforms, gateVertex, timelineYear } from "./timelineGate";
 import { SEASONS, type SeasonName } from "./seasons";
 import { leafOutline, SPECIES, type LeafShape, type Species } from "./species";
 
@@ -22,14 +24,27 @@ function barkMaterial(species: Species) {
     if (srgb) tex.colorSpace = SRGBColorSpace;
     return tex;
   };
-  return new MeshStandardMaterial({
+  const material = new MeshStandardMaterial({
     map: load("color", true),
     normalMap: load("normal"),
     roughness: 0.92,
     vertexColors: true,
     metalness: 0,
   });
+  // A tree the year slider has not reached collapses, and wood younger than it is cut (timelineGate.ts).
+  gateByYear(material, "forest-bark-gate-v2", false, true);
+  return material;
 }
+
+/** The bark's shadow, collapsed with the bark by the year slider. */
+function barkDepthMaterial() {
+  const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+  gateByYear(depth, "forest-bark-depth-gate-v2", false, true);
+  return depth;
+}
+
+/** Every gated vertex's window when the forest has no timeline: always shown. */
+const ALWAYS: [number, number] = [-1e7, 1e7];
 
 function leafGeometry(leaf: LeafShape) {
   const g = new ShapeGeometry(new Shape(leafOutline(leaf).map(([x, y]) => new Vector2(x, y))));
@@ -65,7 +80,14 @@ export function Trees({
       material.onBeforeCompile = (shader) => {
         shader.uniforms.windTime = wind;
         shader.uniforms.windStrength = windStrength;
-        shader.vertexShader = "uniform float windTime; uniform float windStrength;\n" + shader.vertexShader;
+        gateUniforms(shader.uniforms);
+        shader.vertexShader = "uniform float windTime; uniform float windStrength;\n" + gatePrelude(true) + shader.vertexShader;
+        // A leaf outside its person's years collapses; past their death it turns and thins (timelineGate.ts).
+        shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\n          ${gateVertex(true)}`);
+        if (material === leaf) {
+          shader.fragmentShader = GATE_FRAGMENT_PRELUDE + shader.fragmentShader.replace(
+            "#include <color_fragment>", `#include <color_fragment>\n          ${GATE_FRAGMENT}`);
+        }
         // Three's project_vertex, with the wind added in world space after the
         // instance matrix: in leaf space a flap along the face normal would be
         // scaled down by the blade's thin z.
@@ -90,7 +112,7 @@ export function Trees({
           gl_Position = projectionMatrix * mvPosition;
         `);
       };
-      material.customProgramCacheKey = () => "forest-leaf-wind-v3";
+      material.customProgramCacheKey = () => material === leaf ? "forest-leaf-wind-v5" : "forest-leaf-depth-v5";
     }
     return { leaf, depth };
   }, [wind, windStrength]);
@@ -99,8 +121,18 @@ export function Trees({
   // A tree portrait (portrait.ts) shows one tree and nothing else of the forest.
   const only = useGame((s) => s.portrait?.tree ?? null);
 
-  const bark = useMemo(() => forest.chunks.map(({ bark: b }) => {
+  const bark = useMemo(() => forest.chunks.map(({ bark: b }, ci) => {
     const g = new BufferGeometry();
+    // Each tree's wood stands from its founding year (familyTimeline.ts).
+    const windows = new Float32Array(b.count * 2);
+    for (let v = 0; v < b.count; v++) windows.set(ALWAYS, v * 2);
+    forest.trees.forEach((t, ti) => {
+      if (t.chunk !== ci || !forest.timeline) return;
+      for (let v = t.woodStart; v < t.woodStart + t.woodCount; v++) windows.set([forest.timeline.tree[ti]!, ALWAYS[1]], v * 2);
+    });
+    g.setAttribute("yearWindow", new BufferAttribute(windows, 2));
+    // Each vertex's wood grows in from its person's year; with no timeline, from always.
+    g.setAttribute("woodYear", new BufferAttribute(forest.timeline?.wood[ci] ?? new Float32Array(b.count).fill(ALWAYS[0]), 1));
     g.setAttribute("position", new BufferAttribute(b.pos, 3));
     g.setAttribute("normal", new BufferAttribute(b.normal, 3));
     g.setAttribute("uv", new BufferAttribute(b.uv, 2));
@@ -122,14 +154,32 @@ export function Trees({
       if (a >= tree.woodStart && a < end) kept.push(a, index[i + 1]!, index[i + 2]!);
     }
     const g = new BufferGeometry();
-    for (const name of ["position", "normal", "uv", "color"]) g.setAttribute(name, source.getAttribute(name));
+    for (const name of ["position", "normal", "uv", "color", "yearWindow", "woodYear"]) g.setAttribute(name, source.getAttribute(name));
     g.setIndex(kept);
     g.computeBoundingSphere();
     return g;
   }, [forest, bark, only]);
   useEffect(() => () => subjectBark?.dispose(), [subjectBark]);
   const barkMats = useMemo(() => SPECIES.map(barkMaterial), []);
+  const barkDepth = useMemo(barkDepthMaterial, []);
+  useEffect(() => () => barkDepth.dispose(), [barkDepth]);
   const leafGeoms = useMemo(() => SPECIES.map((s) => leafGeometry(s.leaf)), []);
+  // Per grove, its species' leaf shape plus each leaf's window, for the shader gate.
+  const groveLeafGeoms = useMemo(() => forest.chunks.map((c) => {
+    const base = leafGeoms[c.species]!;
+    const g = new BufferGeometry();
+    for (const name of Object.keys(base.attributes)) g.setAttribute(name, base.getAttribute(name));
+    g.setIndex(base.getIndex());
+    const windows = new Float32Array(Math.max(1, c.leafCount) * 2);
+    for (let n = 0; n < Math.max(1, c.leafCount); n++) windows.set(ALWAYS, n * 2);
+    if (forest.timeline) windows.set(forest.timeline.leaf.subarray(c.leafStart * 2, (c.leafStart + c.leafCount) * 2));
+    g.setAttribute("yearWindow", new InstancedBufferAttribute(windows, 2));
+    const estimated = new Float32Array(Math.max(1, c.leafCount));
+    if (forest.timeline) estimated.set(forest.timeline.leafEstimated.subarray(c.leafStart, c.leafStart + c.leafCount));
+    g.setAttribute("yearEstimated", new InstancedBufferAttribute(estimated, 1));
+    return g;
+  }), [forest, leafGeoms]);
+  useEffect(() => () => groveLeafGeoms.forEach((g) => g.dispose()), [groveLeafGeoms]);
   const leafRefs = useRef<(InstancedMesh | null)[]>([]);
   const chunkRefs = useRef<(Group | null)[]>([]);
   useEffect(() => () => bark.forEach((g) => g.dispose()), [bark]);
@@ -144,6 +194,8 @@ export function Trees({
   useFrame(({ camera, scene }, delta) => {
     const s = useGame.getState();
     windStrength.value = s.preferences.motion ? 1 : 0;
+    // A portrait shows its tree whatever the slider's year.
+    timelineYear.value = s.portrait === null ? activeYear(forest.timeline, s.timelineYear) ?? TIMELINE_OFF : TIMELINE_OFF;
     if (s.preferences.motion && !s.paused) wind.value += Math.min(delta, 0.1);
     // Hide groves the fog has swallowed (exp2 fog is 99.9% opaque at 2.6 / density);
     // hidden chunks also drop out of the shadow pass.
@@ -234,9 +286,10 @@ export function Trees({
       {forest.chunks.map((chunk, ci) => (
         <group key={`chunk-${ci}`} ref={(g) => { chunkRefs.current[ci] = g; }}
           visible={only === null || ci === forest.trees[only]!.chunk}>
-          <mesh geometry={subjectBark && ci === forest.trees[only!]!.chunk ? subjectBark : bark[ci]} material={barkMats[chunk.species]} castShadow receiveShadow />
+          <mesh geometry={subjectBark && ci === forest.trees[only!]!.chunk ? subjectBark : bark[ci]} material={barkMats[chunk.species]}
+            customDepthMaterial={barkDepth} castShadow receiveShadow />
           <instancedMesh ref={(m) => { leafRefs.current[ci] = m; }}
-            args={[leafGeoms[chunk.species], materials.leaf, Math.max(1, chunk.leafCount)]} customDepthMaterial={materials.depth}
+            args={[groveLeafGeoms[ci], materials.leaf, Math.max(1, chunk.leafCount)]} customDepthMaterial={materials.depth}
             castShadow={!COARSE_POINTER} receiveShadow />
         </group>
       ))}

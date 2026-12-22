@@ -160,6 +160,21 @@ export function timeZonePlace(now: Date): Place {
   return { lat: 40, lon: -standard / 4 };
 }
 
+/**
+ * The same moment of the year in another year, for the year slider's sky; 29
+ * February in a year without one is the 28th.
+ *
+ * :param now: The moment.
+ * :param year: The year, or null for `now` itself.
+ */
+export function inYear(now: Date, year: number | null): Date {
+  if (year === null) return now;
+  const days = new Date(year, now.getMonth() + 1, 0).getDate();
+  const at = new Date(now);
+  at.setFullYear(year, now.getMonth(), Math.min(now.getDate(), days));
+  return at;
+}
+
 const STEP = 10 * 60000;
 
 function localMidnight(now: Date): number {

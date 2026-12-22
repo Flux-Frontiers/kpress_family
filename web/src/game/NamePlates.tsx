@@ -1,6 +1,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef, useState } from "react";
 import { CanvasTexture, SpriteMaterial, SRGBColorSpace } from "three";
+import { personShown, standing } from "./familyTimeline";
 import type { Forest } from "./forest";
 import type { Schematic } from "./schematic";
 import { sim } from "./sim";
@@ -62,7 +63,9 @@ export function NamePlates({ forest, schematic }: { forest: Forest; schematic: S
     let best: number | null = null, bestD = LABEL_REACH;
     const home = Math.hypot(sim.x, sim.z);
     if (home < bestD) { best = -1; bestD = home; }
+    const year = useGame.getState().timelineYear;
     forest.trees.forEach((t, i) => {
+      if (!standing(forest, t, year)) return;
       const d = Math.hypot(t.x - sim.x, t.z - sim.z);
       if (d < bestD) { best = i; bestD = d; }
     });
@@ -72,9 +75,12 @@ export function NamePlates({ forest, schematic }: { forest: Forest; schematic: S
   const names = useGame((s) => s.preferences.names);
   // Only while driving: on the start screen the plates drew over its card.
   const playing = useGame((s) => s.playing);
+  // Only people the year slider shows get a plate (familyTimeline.ts personShown).
+  const year = useGame((s) => s.timelineYear);
   const labels = useMemo(
-    () => (named === null || godEye || !names || !playing ? [] : schematic.beads.filter((b) => b.tree === named && b.name)),
-    [named, schematic, godEye, names, playing],
+    () => (named === null || godEye || !names || !playing ? [] : schematic.beads.filter((b) =>
+      b.tree === named && b.name && personShown(forest.timeline, b.id, b.tree, year))),
+    [named, schematic, godEye, names, playing, forest, year],
   );
 
   return (

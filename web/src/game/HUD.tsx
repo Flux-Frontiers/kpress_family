@@ -1,9 +1,12 @@
-import { Bell, BellOff, BookOpen, Camera, Check, Clock, Compass, Ellipsis, Eye, EyeOff, House, Info, Library, LogOut, MapPin, Moon, Settings2, Search, Sun, Sunrise, Sunset, X } from "lucide-react";
+import { Bell, BellOff, BookOpen, Camera, Check, Clock, Compass, Ellipsis, Eye, EyeOff, History, House, Info, Library, LogOut, MapPin, Moon, Settings2, Search, Sun, Sunrise, Sunset, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { COARSE_POINTER } from "./Environment";
 import { exhibitApproach, type Exhibit } from "./exhibits";
 import { lineMatchesQuery, groveApproach, searchTrees, treeApproach, type Forest, type Grove, type TreeSite } from "./forest";
 import { albumRank, ALBUM_RANKS } from "./familyForest";
+import { activeYear, standing, treeShown } from "./familyTimeline";
+import { TimelineBar, useLineTour, useTimelinePlayback } from "./TimelineBar";
+import { planLineTour, type LineTourPlan } from "./lineTour";
 import { GenreGlyph } from "./GenreGlyph";
 import { SPECIES, speciesFor } from "./species";
 import { saveScreenshot } from "./screenshot";
@@ -33,6 +36,18 @@ export function HUD({ forest }: { forest: Forest }) {
   const toggleTimeOfDay = useGame((s) => s.toggleTimeOfDay);
   const query = useGame((s) => s.query);
   const setQuery = useGame((s) => s.setQuery);
+  // The year slider (TimelineBar.tsx): open while its year is set.
+  const timelineYear = useGame((s) => s.timelineYear);
+  const toggleTimeline = () => {
+    const span = forest.timeline?.span;
+    useGame.getState().setTimeline(timelineYear === null && span ? span[0] : null, timelineYear === null && !!span);
+  };
+  useTimelinePlayback(forest);
+  useLineTour(forest);
+  const lineTour = useGame((s) => s.lineTour);
+  // The sky turns with the slider: the same moment of the year, in its year; at Today, now.
+  const skyYear = activeYear(forest.timeline, timelineYear);
+  useEffect(() => useGame.getState().setSkyYear(skyYear), [skyYear]);
   const searchPick = useGame((s) => s.searchPick);
   const cardSlug = useGame((s) => s.cardSlug);
   const pinnedSlug = useGame((s) => s.pinnedSlug);
@@ -79,6 +94,7 @@ export function HUD({ forest }: { forest: Forest }) {
   const showBook = Boolean(nearby && (pinnedSlug || nearby.line.slug !== nearbyDismissed));
   const bookDist = nearby ? Math.hypot(nearby.x - x, nearby.z - z) : Infinity;
   const pressed = nearby ? library.includes(nearby.line.slug) : false;
+  const nearbyTour = useMemo(() => (nearby ? planLineTour(forest, forest.trees.indexOf(nearby)) : null), [forest, nearby]);
   // A line that lifts the album to a new rank says so, in place of the usual toast.
   const rank = albumRank(library.length, forest.trees.length);
   const lastRank = useRef(rank);
@@ -99,8 +115,9 @@ export function HUD({ forest }: { forest: Forest }) {
   // Sorted from where the cart was when the query changed; re-sorting every pose tick would reshuffle the list under the pointer.
   const results = useMemo(() => {
     const { x, z } = useGame.getState();
-    return searchTrees(forest, query, x, z);
-  }, [forest, query]);
+    // Only trees the year slider has reached answer.
+    return searchTrees(forest, query, x, z).filter((t) => treeShown(forest.timeline, forest.trees.indexOf(t), timelineYear));
+  }, [forest, query, timelineYear]);
   const matches = results.length;
   const picked = searchPick ? results.find((t) => t.line.slug === searchPick) : undefined;
 
@@ -188,6 +205,20 @@ export function HUD({ forest }: { forest: Forest }) {
                 <span className="hidden sm:inline">Browse</span>
                 {library.length ? <span className="tabular-nums">{library.length}</span> : null}
               </button>
+              {forest.timeline ? (
+                <button
+                  type="button"
+                  onClick={toggleTimeline}
+                  className={
+                    "hidden size-11 place-items-center rounded-md border sm:grid " +
+                    (timelineYear !== null ? "border-primary bg-primary text-primary-fg" : "border-border bg-surface")
+                  }
+                  aria-label={timelineYear === null ? "Year slider: watch the family grow" : "Close the year slider"}
+                  title="Year slider"
+                >
+                  <History className="size-4" strokeWidth={1.75} />
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={() => pause(true)}
@@ -230,6 +261,11 @@ export function HUD({ forest }: { forest: Forest }) {
                   <MenuItem icon={<TimeIcon mode={timeMode} />} label={`Time of day · ${timeMode === "live" ? "live" : TIME_NAME[timeMode].toLowerCase()}`} onClick={toggleTimeOfDay} />
                   <MenuItem icon={silent ? <BellOff className="size-4" strokeWidth={1.75} /> : <Bell className="size-4" strokeWidth={1.75} />}
                     label={silent ? "Silent · no pop-up cards" : "Pop-up cards on"} onClick={() => setPreferences({ silent: !silent })} />
+                  {forest.timeline ? (
+                    <MenuItem icon={<History className="size-4" strokeWidth={1.75} />}
+                      label={timelineYear === null ? "Year slider · watch the family grow" : "Year slider · off"}
+                      onClick={() => { setMenuOpen(false); toggleTimeline(); }} />
+                  ) : null}
                   <MenuItem icon={<Camera className="size-4" strokeWidth={1.75} />} label="Screenshot"
                     onClick={() => { setMenuOpen(false); saveScreenshot(COARSE_POINTER); }} />
                   <MenuItem icon={<EyeOff className="size-4" strokeWidth={1.75} />} label="Clean view"
@@ -271,13 +307,15 @@ export function HUD({ forest }: { forest: Forest }) {
       {clean ? null : (<>
         {/* Bottom-centre above the key hints, results opening upward; touch layouts move it (styles.css). */}
         <div className="search-dock pointer-events-auto z-20 mx-auto flex w-[min(100%-1.5rem,28rem)] flex-col gap-1 sm:absolute sm:bottom-9 sm:left-1/2 sm:mx-0 sm:w-[22rem] sm:-translate-x-1/2 sm:flex-col-reverse">
-          <label className="flex items-center gap-2 rounded-md border border-border bg-surface/90 px-3 py-2">
+          {/* The year slider takes the search's place while it is open. */}
+          {timelineYear !== null ? <TimelineBar forest={forest} /> : null}
+          <label className={"flex items-center gap-2 rounded-md border border-border bg-surface/90 px-3 py-2" + (timelineYear !== null ? " hidden" : "")}>
             <Search className="size-4 shrink-0 text-muted" strokeWidth={1.75} />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && results[0]) jumpToTree(results[0]);
+                if (e.key === "Enter" && results[0]) jumpToTree(results[0], forest);
                 if (e.key === "Escape") e.currentTarget.blur();
               }}
               placeholder="Search names, places, years: boston 1917"
@@ -290,17 +328,17 @@ export function HUD({ forest }: { forest: Forest }) {
               </button>
             ) : null}
           </label>
-          {query.trim() ? (
+          {query.trim() && timelineYear === null ? (
             <p className="px-1 text-xs text-muted sm:rounded-sm sm:bg-surface/80 sm:py-0.5">
               {matches} tree{matches === 1 ? "" : "s"} answering
               {picked ? ` · lantern points to ${picked.line.title}` : selected ? "" : " · lantern points to the nearest"}
             </p>
           ) : null}
-          {query.trim() && matches && !picked ? (
+          {query.trim() && timelineYear === null && matches && !picked ? (
             <ul className="max-h-[40vh] overflow-auto rounded-md border border-border bg-surface/95 sm:max-h-72">
               {results.slice(0, 30).map((t) => (
                 <li key={t.line.slug}>
-                  <button type="button" onClick={() => jumpToTree(t)}
+                  <button type="button" onClick={() => jumpToTree(t, forest)}
                     className="flex min-h-11 w-full items-center gap-3 px-3 py-1.5 text-left hover:bg-bg">
                     <span className="size-2.5 shrink-0 rounded-full" style={{ background: t.color }} />
                     <span className="min-w-0 flex-1">
@@ -367,7 +405,9 @@ export function HUD({ forest }: { forest: Forest }) {
             </article>
           ) : tourNote && !silent ? (
             <article className="rounded-lg border border-border bg-surface/94 p-3 sm:p-4" aria-live="polite">
-              <p className="flex items-center gap-2 text-xs tracking-wide text-muted uppercase">On the ring</p>
+              <p className="flex items-center gap-2 text-xs tracking-wide text-muted uppercase">
+                {lineTour ? `Through the years · ${forest.trees[lineTour.tree]?.line.title ?? ""}` : "On the ring"}
+              </p>
               <p className="mt-1 text-sm leading-relaxed text-fg/90">{tourNote}</p>
             </article>
           ) : atRedwood ? (
@@ -434,8 +474,14 @@ export function HUD({ forest }: { forest: Forest }) {
                   className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-border px-4 text-sm text-fg">
                   <BookOpen className="size-4" strokeWidth={1.75} /> Open the records
                 </button>
+                {nearbyTour ? (
+                  <button type="button" onClick={() => watchGrow(nearby, forest, nearbyTour, bookDist)}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-border px-4 text-sm text-fg">
+                    <History className="size-4" strokeWidth={1.75} /> Watch it grow
+                  </button>
+                ) : null}
                 {godEye ? (
-                  <button type="button" onClick={() => flyToTree(nearby)}
+                  <button type="button" onClick={() => flyToTree(nearby, forest)}
                     className="min-h-11 rounded-md border border-primary/60 px-4 text-sm text-fg">
                     Fly there
                   </button>
@@ -471,7 +517,7 @@ export function HUD({ forest }: { forest: Forest }) {
 
       {browsing ? <BrowsePanel forest={forest} /> : null}
       {plaque ? <PlaquePanel plaque={plaque} /> : null}
-      {reading ? <FamilyReader key={reading.line.slug} line={reading.line} home={forest.corpusTree.focal} /> : null}
+      {reading ? <FamilyReader key={reading.line.slug} line={reading.line} home={forest.corpusTree.focal} timeline={forest.timeline} /> : null}
     </div>
   );
 }
@@ -500,7 +546,14 @@ function jumpToGrove(g: Grove) {
   useGame.getState().requestJump({ x: wp.x, z: wp.z, yaw: wp.yaw }, `${g.label} grove`);
 }
 
-function jumpToTree(t: TreeSite) {
+/** Going to a tree the year slider has not reached turns the slider off, so the tree is there. */
+function showTree(t: TreeSite, forest: Forest) {
+  const s = useGame.getState();
+  if (!standing(forest, t, s.timelineYear)) s.setTimeline(null);
+}
+
+function jumpToTree(t: TreeSite, forest: Forest) {
+  showTree(t, forest);
   const s = useGame.getState();
   s.selectGrove(null);
   s.pickSearch(t.line.slug);
@@ -509,8 +562,19 @@ function jumpToTree(t: TreeSite) {
   (document.activeElement as HTMLElement | null)?.blur();
 }
 
+/**
+ * Start the tour through the years at a tree: from afar the cart jumps there
+ * first, then parks while the slider plays the line.
+ */
+function watchGrow(t: TreeSite, forest: Forest, plan: LineTourPlan, dist: number) {
+  if (dist >= READ_RANGE) jumpToTree(t, forest);
+  useGame.getState().setLineTour(plan);
+  (document.activeElement as HTMLElement | null)?.blur();
+}
+
 /** From god's eye: put the cart at the tree and dive the camera down to it. */
-function flyToTree(t: TreeSite) {
+function flyToTree(t: TreeSite, forest: Forest) {
+  showTree(t, forest);
   const s = useGame.getState();
   s.selectGrove(null);
   s.pinTree(t.line.slug);
@@ -593,7 +657,7 @@ function Minimap({ forest, x, z, yaw, pins, picked }: {
         const c = to(t.x, t.z);
         const on = t.line.slug === picked;
         return (
-          <button key={t.line.slug} type="button" onClick={() => jumpToTree(t)}
+          <button key={t.line.slug} type="button" onClick={() => jumpToTree(t, forest)}
             className="absolute rounded-full border border-bg bg-primary"
             style={{ left: c.left, top: c.top, width: on ? 10 : 6, height: on ? 10 : 6, transform: "translate(-50%, -50%)", zIndex: on ? 2 : 1 }}
             title={`Jump to ${t.line.title}`} aria-label={`Jump to ${t.line.title}`} />
@@ -815,7 +879,7 @@ function BooksTab({ forest }: { forest: Forest }) {
         onChange={(e) => setFilter(e.target.value)}
         onKeyDown={(e) => {
           const first = sections[0]?.trees[0];
-          if (e.key === "Enter" && first) jumpToTree(first);
+          if (e.key === "Enter" && first) jumpToTree(first, forest);
         }}
         placeholder="Filter by title, author, genre"
         className="min-h-7 w-full bg-transparent text-sm text-fg outline-none placeholder:text-faint"
@@ -838,7 +902,7 @@ function BooksTab({ forest }: { forest: Forest }) {
           <ul>
             {trees.map((t) => (
               <li key={t.line.slug}>
-                <button type="button" onClick={() => jumpToTree(t)}
+                <button type="button" onClick={() => jumpToTree(t, forest)}
                   className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-1.5 text-left hover:bg-bg">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm leading-snug">{t.line.title}</span>

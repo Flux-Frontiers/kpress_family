@@ -95,6 +95,45 @@ In god's eye (++c++ until the camera is overhead), thin gold arcs join the
 trees of lines that married. Followed inward, they show how the separate
 surnames join into one family. From the ground the arcs are not drawn.
 
+## The years
+
+The year slider shows the orchard as it stood in a past year. Open it with
+the clock-and-arrow button in the toolbar, or **Year slider** in the menu
+on a phone. It takes the search field's place. Drag it to a year, or press
+play to watch the family grow from its first recorded year to today. The
+right end reads **Today** and shows the orchard as it is with the slider
+closed. Close the slider with its **X**.
+
+- A person's leaves appear in the year they were born. After the year they
+  died, the leaves turn autumn colors and thin out over a few years.
+- Without a recorded death year, the leaves stay for 70 years.
+- A line's tree appears in its founding year. A marriage arc appears in
+  the year of the marriage.
+- A tree's wood grows in with its people: a limb appears in the year its
+  person was born, and never before the limb it grows from. Limbs stay
+  after a death. The wood keeps its final thickness while it grows.
+- The sky turns with the slider: the sun, moon, planets and stars stand
+  where they stood at this moment of the year, in the slider's year.
+- **Watch it grow** on a line's card parks you at its tree and plays the
+  slider from the line's first recorded birth. At each recorded birth it
+  pauses and shows the person's name, birth and death; with narration on,
+  it reads them aloud. Estimated and undated people grow in without a
+  word, and living people are never read. Move the slider, close it or
+  drive off to end it.
+- Without a recorded birth year, the orchard estimates one from the dated
+  people around the person: their marriage, their eldest child, their
+  parents' marriage, a sibling, or their own death. Estimated people's
+  leaves are drawn half-transparent. A person with nothing to estimate from
+  shows at every year.
+- Living people do not appear until the slider reaches **Today**. See
+  [Privacy](privacy.md).
+- The record reader notes when a person was not yet born or had died at
+  the slider's year. It states only recorded years.
+- A tree that has not appeared yet cannot be driven into, tapped or found
+  by search. Jumping to it from **Browse** closes the slider.
+
+A family with no recorded years, such as The Simpsons, has no slider.
+
 ## Schematic trees
 
 ++v++, or **Schematic trees** in settings, redraws every tree as a family

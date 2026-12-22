@@ -27,7 +27,7 @@ export type GrownTree = {
 };
 
 /** Bump when the geometry changes so the forest cache rebuilds. */
-export const GROW_VERSION = 17;
+export const GROW_VERSION = 18;
 
 // The orchard's trees are laid out, not grown: familyTree.ts places every
 // person and uses the kinship graph as the wood. This file keeps what turns
@@ -68,7 +68,8 @@ export function pipeRadii(parents: Int32Array, n: number, tipRadius: number, pip
   return radii;
 }
 
-export type BarkBuffers = { pos: number[]; normal: number[]; uv: number[]; index: number[] };
+/** `node`, when given, receives each vertex's skeleton node: the wood it belongs to. */
+export type BarkBuffers = { pos: number[]; normal: number[]; uv: number[]; index: number[]; node?: number[] };
 
 // World width one bark texture tile covers around a trunk.
 const BARK_TILE = 0.9;
@@ -153,6 +154,8 @@ export function emitBark(grown: Pick<GrownTree, "skeleton">, originX: number, or
       // Twigs are drawn at least TWIG_MIN_R thick so they read on screen; the pipe radii are unchanged.
       const r = Math.max(ringRadius(k), TWIG_MIN_R);
       const y = isTrunk && k === 0 ? -0.15 : P(i, 1); // sink the root below the ground
+      // A side chain's first ring is the child's wood, tucked into the fork.
+      const owner = k === 0 && !isTrunk ? chain[1]! : i;
       for (let j = 0; j <= R; j++) {
         const ang = (2 * Math.PI * j) / R;
         const c = Math.cos(ang), s = Math.sin(ang);
@@ -160,6 +163,7 @@ export function emitBark(grown: Pick<GrownTree, "skeleton">, originX: number, or
         out.pos.push(originX + P(i, 0) + dx * r, y + dy * r, originZ + P(i, 2) + dz * r);
         out.normal.push(dx, dy, dz);
         out.uv.push((j / R) * around, v);
+        out.node?.push(owner);
       }
     }
     const N = R + 1;

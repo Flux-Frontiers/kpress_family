@@ -66,6 +66,9 @@ test("each rule estimates in order, and pass two uses pass one's estimates", () 
     person("grand"), person("mid"), // pass two: mid from its marriage, grand from mid
     person("alone"),
     person("dead", "1800", { died: "1850" }),
+    person("slip", "1608", { died: "0074" }), // a death before the birth is dropped
+    person("deathOnly", null, { died: "1700" }), // last resort: death minus LIFESPAN
+    person("sibOverDeath", null, { died: "1990" }), person("sibOverDeathDated", "1940"), // rule 4 wins
   ];
   const families = [
     family("F1", ["wed"], ["wedKid"], "1890"),
@@ -74,6 +77,7 @@ test("each rule estimates in order, and pass two uses pass one's estimates", () 
     family("F4", [], ["sib", "sibDated"]),
     family("F5", ["grand"], ["mid"]),
     family("F6", ["mid"], [], "1960"),
+    family("F7", [], ["sibOverDeath", "sibOverDeathDated"]),
   ];
   const years = yearsFor(indexCatalog(catalogOf(people, families)));
   const born = (id) => years.get(id).born;
@@ -83,9 +87,12 @@ test("each rule estimates in order, and pass two uses pass one's estimates", () 
   assert.equal(born("sib"), 1933);
   assert.equal(born("mid"), 1960 - MARRY_AGE);
   assert.equal(born("grand"), 1960 - MARRY_AGE - PARENT_AGE);
+  assert.deepEqual(years.get("deathOnly"), { born: 1700 - LIFESPAN, died: 1700, estimated: true, living: false });
+  assert.equal(born("sibOverDeath"), 1940);
   assert.deepEqual(years.get("alone"), { born: null, died: null, estimated: false, living: false });
   assert.deepEqual(years.get("wed"), { born: 1865, died: null, estimated: true, living: false });
   assert.deepEqual(years.get("dead"), { born: 1800, died: 1850, estimated: false, living: false });
+  assert.deepEqual(years.get("slip"), { born: 1608, died: null, estimated: false, living: false });
 });
 
 test("a person shows from birth to death, or for LIFESPAN years", () => {

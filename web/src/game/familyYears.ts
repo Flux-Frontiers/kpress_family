@@ -13,12 +13,14 @@ export const MARRY_AGE = 25;
 export const PARENT_AGE = 27;
 /** Years from a marriage to its first child. */
 export const FIRST_CHILD = 2;
-/** Years a person with a birth year and no death year is present. */
+/** Years a person with a birth year and no death year is present; also a
+ * birth year's last resort, the recorded death year minus this. */
 export const LIFESPAN = 70;
 
 /**
  * A person's years. `born` may be estimated, and `estimated` says so; `died`
- * is only ever the recorded year. A living person has neither.
+ * is only ever the recorded year, dropped when it comes before the birth (a
+ * slip such as 0074 for 1674). A living person has neither.
  */
 export type PersonYears = { born: number | null; died: number | null; estimated: boolean; living: boolean };
 
@@ -29,7 +31,8 @@ const earliest = (years: (number | null)[]) => {
 
 /**
  * Estimate one birth year from the years already known, by the first rule
- * that gives one: own marriage, eldest child, parents' marriage, a sibling.
+ * that gives one: own marriage, eldest child, parents' marriage, a sibling,
+ * and last their own recorded death minus LIFESPAN.
  *
  * :param index: The family.
  * :param id: A person who is not living and has no birth year.
@@ -45,7 +48,10 @@ function estimate(index: FamilyIndex, id: string, born: Map<string, number>): nu
   const birth = index.birthFamilies.get(id) ?? [];
   const parents = earliest(birth.map((f) => yearOf(index.family.get(f)!.married)));
   if (parents !== null) return parents + FIRST_CHILD;
-  return earliest(birth.flatMap((f) => index.family.get(f)!.children.filter((c) => c !== id).map((c) => born.get(c) ?? null)));
+  const sibling = earliest(birth.flatMap((f) => index.family.get(f)!.children.filter((c) => c !== id).map((c) => born.get(c) ?? null)));
+  if (sibling !== null) return sibling;
+  const died = yearOf(index.person.get(id)!.died);
+  return died === null ? null : died - LIFESPAN;
 }
 
 /**
@@ -82,7 +88,9 @@ export function yearsFor(index: FamilyIndex): Map<string, PersonYears> {
       continue;
     }
     const born = known.get(p.id) ?? null;
-    out.set(p.id, { born, died: yearOf(p.died), estimated: born !== null && !recorded.has(p.id), living: false });
+    const recordedDeath = yearOf(p.died);
+    const died = recordedDeath !== null && born !== null && recordedDeath < born ? null : recordedDeath;
+    out.set(p.id, { born, died, estimated: born !== null && !recorded.has(p.id), living: false });
   }
   return out;
 }

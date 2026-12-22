@@ -6,6 +6,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
 ### Added
 
 - **A Flux-Frontiers fleet mark.** The drop line from The Family's own
@@ -15,6 +17,30 @@ and the project uses [Semantic Versioning](https://semver.org/).
   app icon and the seal are unchanged. `scripts/build_logo.py` draws the
   mark, a 64 px icon and a banner as SVG under `assets/` and writes the
   PNGs.
+- **The year slider.** The orchard as it stood in any year from the
+  family's first to today, with play and pause. A person's leaves appear
+  at their birth and turn autumn and thin out after their death; a line's
+  tree stands from its founding and a marriage arc from its marriage. Its
+  wood grows in limb by limb as its people are born, and the sky turns to
+  the slider's year. **Watch it grow** on a line's card plays the slider
+  at its tree and reads each recorded birth: name, birth and death. A
+  missing birth year is estimated from the dated people around the person,
+  and estimated people are drawn half-transparent. Living people never get
+  a year and appear only at **Today**. The record reader notes "not yet
+  born" or "died" from recorded years only. `?year=1750` opens at a year.
+
+### Fixed
+
+- **A death recorded before the birth is ignored.** A slip such as 0074
+  for 1674 no longer stretches a family's span back to AD 74.
+
+### Security
+
+- **vite 8.3.7** (was 8.3.6) for a critical advisory against 8.3.0-8.3.6:
+  anyone on the network could run code on a computer with the dev server
+  open to it, and `npm run dev` opens it. The floor in `web/package.json`
+  is now `^8.3.7`. Run `npm ci` in `web/` in every checkout. The built site
+  is not affected.
 
 ## [0.2.0] - 2026-11-08
 
