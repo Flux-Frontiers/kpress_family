@@ -81,7 +81,8 @@ Needs Node 22 and Swift 6.
 make web-install   # once
 make web-test      # node test suite
 make web-build     # typecheck and production build
-make web-dev       # dev server on port 5173; __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=<your-mac>.local for a phone or iPad
+make web-dev       # dev server on port 5173, for this computer only
+make web-dev-lan   # the same, open to your network; __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=<your-mac>.local for a phone or iPad
 make kit-test      # Swift kit tests
 make gallery       # a portrait of each line tree into renders/lines (needs web-dev)
 ```

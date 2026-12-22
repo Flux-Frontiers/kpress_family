@@ -89,13 +89,15 @@ make family FAMILY=mine FAMILY_REPO=../my-family FAMILY_TITLE="My Family"
 make web-dev
 ```
 
-The dev server also listens on your network address, so a phone or iPad on
-the same network can open `http://<your-mac>.local:5173`. Vite refuses host
-names it does not know, so name yours when you start the server, which keeps
-it out of `vite.config.ts` and the repository:
+`make web-dev` answers this computer only. To open the orchard from a phone or
+iPad on the same network, at `http://<your-mac>.local:5173`, run
+`make web-dev-lan` instead, and only on a network you trust: anyone on it can
+reach the server and the family it shows. Vite refuses host names it does not
+know, so name yours when you start the server, which keeps it out of
+`vite.config.ts` and the repository:
 
 ```bash
-__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=<your-mac>.local make web-dev
+__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=<your-mac>.local make web-dev-lan
 ```
 
 `FAMILY_FOCAL=<id>` names the person the home tree opens on. The

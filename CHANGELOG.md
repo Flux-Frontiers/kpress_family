@@ -6,6 +6,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- **The web dev server answers this computer only.** `npm run dev` and
+  `make web-dev` no longer listen on the network. To try the orchard on a
+  phone or iPad, use `npm run dev:lan` or `make web-dev-lan`.
+
 ## [0.3.0] - 2026-12-22
 
 ### Added
