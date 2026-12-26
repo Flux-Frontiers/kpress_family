@@ -59,6 +59,16 @@ export type FamilyCatalog = {
 
 export type FamilyEvent = { type: string | null; label: string; date: string | null; place: string | null };
 
+/** A person's GEDCOM lines. `numbers` gives each line's own number when some were left out. */
+export type PersonRecord = { file: string; start: number; end: number; lines: string[]; numbers?: number[] };
+
+/** The record's text, each line after its number in the file. An older export
+ *  left lines out without saying which, so those are shown without numbers. */
+export function recordText({ start, end, lines, numbers }: PersonRecord): string {
+  if (!numbers && lines.length !== end - start + 1) return lines.join("\n");
+  return lines.map((l, i) => `${String(numbers?.[i] ?? start + i).padStart(5)}  ${l}`).join("\n");
+}
+
 /** people/<id>.json: the record reader's page. */
 export type PersonPage = {
   id: string;
@@ -71,7 +81,7 @@ export type PersonPage = {
   parents: string[];
   spouses: { id: string; family: string }[];
   children: string[];
-  record: { file: string; start: number; end: number; lines: string[] } | null;
+  record: PersonRecord | null;
 };
 
 /** The catalog's kinship, indexed for walking. */
