@@ -12,10 +12,11 @@
 #
 # The web forest (web/):
 #   make web-install   -- npm install
-#   make web-dev       -- Vite dev server on port 5173
+#   make web-dev       -- Vite dev server on port 5173, for this computer only
+#   make web-dev-lan   -- the same, open to your network, to try on a phone or iPad
 #   make web-test      -- the node test suite
 #   make web-build     -- typecheck and production build
-#   make web-preview   -- production build, served like web-dev
+#   make web-preview   -- production build, served on the LAN like web-dev-lan
 #   make web-kill      -- stop every running Vite dev or preview server
 #   make gallery       -- a portrait of each line tree into renders/lines
 #                         (needs make web-dev running and puppeteer-core)
@@ -54,7 +55,7 @@ FAMILY_CUTOFF ?= 100
 FAMILY_UNKNOWN_BIRTH ?= redact
 CORPORA := $(GENEALOGY_KG_DIR)/corpora
 
-.PHONY: web-install web-dev web-test web-build web-preview web-kill kit-build kit-test family demos gallery \
+.PHONY: web-install web-dev web-dev-lan web-test web-build web-preview web-kill kit-build kit-test family demos gallery \
 	families-publish docs-install docs docs-serve
 
 web-install:
@@ -62,6 +63,9 @@ web-install:
 
 web-dev:
 	cd web && npm run dev
+
+web-dev-lan:
+	cd web && npm run dev:lan
 
 web-test:
 	cd web && npm test

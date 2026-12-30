@@ -1,4 +1,4 @@
-[![Version](https://img.shields.io/badge/version-0.3.0-blue.svg)](https://github.com/Flux-Frontiers/kpress_family/releases)
+[![Version](https://img.shields.io/badge/version-0.3.1-blue.svg)](https://github.com/Flux-Frontiers/kpress_family/releases)
 [![License: Elastic-2.0](https://img.shields.io/badge/License-Elastic%202.0%20%7C%20app%20proprietary-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-22-blue.svg)](https://nodejs.org/)
 [![Swift](https://img.shields.io/badge/swift-6-blue.svg)](https://www.swift.org/)
@@ -81,7 +81,8 @@ Needs Node 22 and Swift 6.
 make web-install   # once
 make web-test      # node test suite
 make web-build     # typecheck and production build
-make web-dev       # dev server on port 5173; __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=<your-mac>.local for a phone or iPad
+make web-dev       # dev server on port 5173, for this computer only
+make web-dev-lan   # the same, open to your network; __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=<your-mac>.local for a phone or iPad
 make kit-test      # Swift kit tests
 make gallery       # a portrait of each line tree into renders/lines (needs web-dev)
 ```
@@ -110,13 +111,13 @@ dates, places or page, and git tracks no export, GEDCOM or pack.
 
 If you use The Family in your research or project, please cite it:
 
-> Suchanek, E. G. (2026). *The Knowledge Press: The Family* (Version 0.3.0) [Software]. Flux-Frontiers. https://doi.org/10.5281/zenodo.23765496
+> Suchanek, E. G. (2026). *The Knowledge Press: The Family* (Version 0.3.1) [Software]. Flux-Frontiers. https://doi.org/10.5281/zenodo.23765496
 
 ```bibtex
 @software{suchanek_kpress_family,
   author    = {Suchanek, Eric G.},
   title     = {The {Knowledge Press}: The Family},
-  version   = {0.3.0},
+  version   = {0.3.1},
   year      = {2026},
   publisher = {Flux-Frontiers},
   doi       = {10.5281/zenodo.23765496},

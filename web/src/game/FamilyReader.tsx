@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { loadFamilyCatalog, loadPersonPage, type FamilyCatalog, type PersonPage } from "./familyCatalog";
+import { loadFamilyCatalog, loadPersonPage, recordText, type FamilyCatalog, type PersonPage } from "./familyCatalog";
 import type { LineCard } from "./familyForest";
 import { useGame } from "./store";
 import { activeYear, yearNote, type ForestTimeline } from "./familyTimeline";
@@ -195,7 +195,7 @@ export function FamilyReader({ line, home, timeline }: { line: LineCard; home: s
                     GEDCOM record · {page.value.record.file} lines {page.value.record.start}-{page.value.record.end}
                   </h3>
                   <pre className="overflow-x-auto rounded-md border border-border bg-bg p-3 text-xs leading-relaxed">
-                    {page.value.record.lines.map((l, i) => `${String(page.value.record!.start + i).padStart(5)}  ${l}`).join("\n")}
+                    {recordText(page.value.record)}
                   </pre>
                 </section>
               ) : null}

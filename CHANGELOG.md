@@ -6,6 +6,22 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-29
+
+### Security
+
+- **The web dev server answers this computer only.** `npm run dev` and
+  `make web-dev` no longer listen on the network. To try the orchard on a
+  phone or iPad, use `npm run dev:lan` or `make web-dev-lan`.
+
+### Fixed
+
+- **The GEDCOM record lines in the reader carry their own numbers.** When a
+  line that names a living person was left out, every line after it was
+  numbered too low. The reader now uses the numbers that genealogy-kg 0.11.0
+  and later export; for an older export with a line left out, it shows the
+  lines without numbers.
+
 ## [0.3.0] - 2026-12-22
 
 ### Added
